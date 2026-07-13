@@ -1,0 +1,27 @@
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.idea/
+.metadata
+.packages
+.pub-cache/
+.tooling/
+build/
+coverage/
+*.iml
+
+# Apple build products and local configuration
+ios/Flutter/ephemeral/
+ios/Pods/
+ios/.symlinks/
+macos/Flutter/ephemeral/
+macos/Pods/
+
+# Android local configuration
+android/.gradle/
+android/local.properties
+
+# Local environment and credentials
+.env
+GoogleService-Info.plist
+google-services.json
