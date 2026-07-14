@@ -13,6 +13,8 @@ and an outbox can archive them to the writer's own Gmail account.
 - Follow one ancestry path in a focused view and continue writing with its
   context visible.
 - Save separate local drafts for different reply targets.
+- Archive every saved message as a readable, recoverable Markdown file in the
+  iOS Files app or a user-selected iCloud Drive folder.
 - Persist threads and messages in SQLite.
 - Search subjects and bodies through FTS5 with a reliable substring fallback.
 - Queue local messages, retry uncertain sends, and reconcile by RFC Message-ID.
@@ -37,6 +39,24 @@ lib/
 
 The original message rows are append-only in product behavior. A reply creates
 a new row and records `parentMessageId`; it never edits the earlier message.
+
+## Files Archive on iOS
+
+The local SQLite database remains the active working copy. ToMyself also writes
+each saved message to an immutable Markdown document under `Letters/`. The
+visible body stays readable in Files, while a compact metadata header preserves
+the thread, message, and parent IDs needed for a future restore flow.
+
+Without any setup, iOS exposes the fallback at
+`On My iPhone/ToMyself/Letters`. On the Cloud screen, choose an iCloud Drive
+folder once to move future automatic archives there. The app stores the Files
+permission as a security-scoped bookmark and coordinates later writes through
+iOS file coordination APIs.
+
+This folder-picker flow works with a Personal Team. An app-owned iCloud
+Documents container requires Apple Developer Program capabilities and is not
+used by the current build. Importing the Markdown archive into an empty local
+database is not implemented yet.
 
 ## Gmail Setup for iOS
 

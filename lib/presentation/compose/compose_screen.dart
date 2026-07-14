@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../application/file_archive_coordinator.dart';
 import '../../application/mail_sync_coordinator.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/letter_repository.dart';
@@ -12,10 +13,12 @@ class ComposeScreen extends StatefulWidget {
     super.key,
     required this.repository,
     this.syncCoordinator,
+    this.fileArchiveCoordinator,
   });
 
   final LetterRepository repository;
   final MailSyncCoordinator? syncCoordinator;
+  final FileArchiveCoordinator? fileArchiveCoordinator;
 
   @override
   State<ComposeScreen> createState() => _ComposeScreenState();
@@ -54,6 +57,10 @@ class _ComposeScreenState extends State<ComposeScreen> {
       final syncCoordinator = widget.syncCoordinator;
       if (syncCoordinator != null) {
         unawaited(syncCoordinator.pushPending());
+      }
+      final fileArchiveCoordinator = widget.fileArchiveCoordinator;
+      if (fileArchiveCoordinator != null) {
+        unawaited(fileArchiveCoordinator.syncThread(threadId));
       }
       if (mounted) Navigator.of(context).pop(threadId);
     } finally {

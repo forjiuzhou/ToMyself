@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'application/file_archive_coordinator.dart';
 import 'application/mail_sync_coordinator.dart';
 import 'core/theme/app_theme.dart';
 import 'data/remote/google_gmail_session.dart';
@@ -12,11 +13,13 @@ class ToMyselfApp extends StatelessWidget {
     required this.repository,
     this.gmailSession,
     this.syncCoordinator,
+    this.fileArchiveCoordinator,
   });
 
   final LetterRepository repository;
   final GoogleGmailSession? gmailSession;
   final MailSyncCoordinator? syncCoordinator;
+  final FileArchiveCoordinator? fileArchiveCoordinator;
 
   @override
   Widget build(BuildContext context) {
@@ -28,6 +31,7 @@ class ToMyselfApp extends StatelessWidget {
         repository: repository,
         gmailSession: gmailSession,
         syncCoordinator: syncCoordinator,
+        fileArchiveCoordinator: fileArchiveCoordinator,
       ),
     );
   }

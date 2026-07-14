@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../application/file_archive_coordinator.dart';
 import '../../application/mail_sync_coordinator.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/letter_repository.dart';
@@ -18,12 +19,14 @@ class ContextWritingScreen extends StatefulWidget {
     required this.threadId,
     required this.parentMessageId,
     this.syncCoordinator,
+    this.fileArchiveCoordinator,
   });
 
   final LetterRepository repository;
   final String threadId;
   final String parentMessageId;
   final MailSyncCoordinator? syncCoordinator;
+  final FileArchiveCoordinator? fileArchiveCoordinator;
 
   @override
   State<ContextWritingScreen> createState() => _ContextWritingScreenState();
@@ -137,6 +140,10 @@ class _ContextWritingScreenState extends State<ContextWritingScreen> {
       final syncCoordinator = widget.syncCoordinator;
       if (syncCoordinator != null) {
         unawaited(syncCoordinator.pushPending());
+      }
+      final fileArchiveCoordinator = widget.fileArchiveCoordinator;
+      if (fileArchiveCoordinator != null) {
+        unawaited(fileArchiveCoordinator.syncThread(widget.threadId));
       }
     } catch (_) {
       if (!mounted) return;

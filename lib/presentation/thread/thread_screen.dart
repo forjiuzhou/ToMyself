@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../application/file_archive_coordinator.dart';
 import '../../application/mail_sync_coordinator.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/letter_repository.dart';
@@ -16,11 +17,13 @@ class ThreadScreen extends StatelessWidget {
     required this.repository,
     required this.threadId,
     this.syncCoordinator,
+    this.fileArchiveCoordinator,
   });
 
   final LetterRepository repository;
   final String threadId;
   final MailSyncCoordinator? syncCoordinator;
+  final FileArchiveCoordinator? fileArchiveCoordinator;
 
   Future<void> _openWriting(BuildContext context, LetterMessage message) {
     return Navigator.of(context).push<void>(
@@ -30,6 +33,7 @@ class ThreadScreen extends StatelessWidget {
           threadId: threadId,
           parentMessageId: message.id,
           syncCoordinator: syncCoordinator,
+          fileArchiveCoordinator: fileArchiveCoordinator,
         ),
       ),
     );

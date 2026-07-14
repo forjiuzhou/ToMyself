@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../application/file_archive_coordinator.dart';
 import '../../application/mail_sync_coordinator.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/remote/google_gmail_session.dart';
+import '../../domain/file_archive.dart';
 import '../widgets/constrained_page.dart';
 
 class StorageScreen extends StatefulWidget {
@@ -10,10 +12,12 @@ class StorageScreen extends StatefulWidget {
     super.key,
     required this.session,
     required this.syncCoordinator,
+    this.fileArchiveCoordinator,
   });
 
   final GoogleGmailSession session;
   final MailSyncCoordinator syncCoordinator;
+  final FileArchiveCoordinator? fileArchiveCoordinator;
 
   @override
   State<StorageScreen> createState() => _StorageScreenState();
@@ -71,7 +75,11 @@ class _StorageScreenState extends State<StorageScreen> {
     return SafeArea(
       bottom: false,
       child: AnimatedBuilder(
-        animation: widget.session,
+        animation: Listenable.merge([
+          widget.session,
+          if (widget.fileArchiveCoordinator != null)
+            widget.fileArchiveCoordinator!,
+        ]),
         builder: (context, _) {
           final state = widget.session.value;
           return CustomScrollView(
@@ -87,6 +95,19 @@ class _StorageScreenState extends State<StorageScreen> {
                   ),
                 ),
               ),
+              if (widget.fileArchiveCoordinator != null) ...[
+                SliverToBoxAdapter(
+                  child: ConstrainedPage(
+                    child: _FileArchiveStatus(
+                      state: widget.fileArchiveCoordinator!.state,
+                      onSync: widget.fileArchiveCoordinator!.syncAll,
+                      onChooseDirectory:
+                          widget.fileArchiveCoordinator!.chooseDirectory,
+                    ),
+                  ),
+                ),
+                const SliverToBoxAdapter(child: SizedBox(height: 30)),
+              ],
               SliverToBoxAdapter(
                 child: ConstrainedPage(
                   child: Container(
@@ -182,7 +203,7 @@ class _StorageStatus extends StatelessWidget {
                         ? state.email ?? ''
                         : needsConfiguration
                         ? 'Google 登录配置尚未完成'
-                        : '信件目前只保存在这台设备',
+                        : '尚未连接 Gmail',
                     style: Theme.of(
                       context,
                     ).textTheme.bodySmall?.copyWith(color: AppColors.mutedInk),
@@ -230,6 +251,151 @@ class _StorageStatus extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+class _FileArchiveStatus extends StatelessWidget {
+  const _FileArchiveStatus({
+    required this.state,
+    required this.onSync,
+    required this.onChooseDirectory,
+  });
+
+  final FileArchiveState state;
+  final Future<void> Function() onSync;
+  final Future<bool> Function() onChooseDirectory;
+
+  @override
+  Widget build(BuildContext context) {
+    final syncing = state.status == FileArchiveStatus.syncing;
+    final location = state.location;
+    final (title, subtitle, icon, color) = switch (state.status) {
+      FileArchiveStatus.archived
+          when location == FileArchiveLocation.iCloudDrive =>
+        (
+          '已保存到 iCloud Drive',
+          state.displayPath ?? 'iCloud Drive/ToMyself/Letters',
+          Icons.cloud_done_outlined,
+          AppColors.primary,
+        ),
+      FileArchiveStatus.archived
+          when location == FileArchiveLocation.selectedFolder =>
+        (
+          '已保存到所选文件夹',
+          state.displayPath ?? '文件/ToMyself/Letters',
+          Icons.folder_shared_outlined,
+          AppColors.primary,
+        ),
+      FileArchiveStatus.archived => (
+        '已保存到这台 iPhone',
+        state.displayPath ?? '我的 iPhone/ToMyself/Letters',
+        Icons.folder_outlined,
+        AppColors.warm,
+      ),
+      FileArchiveStatus.syncing => (
+        '正在整理文件',
+        state.displayPath ?? 'ToMyself/Letters',
+        Icons.cloud_sync_outlined,
+        AppColors.primary,
+      ),
+      FileArchiveStatus.unavailable => (
+        '文件归档在 iPhone 上可用',
+        '当前平台不支持 Files 归档',
+        Icons.folder_off_outlined,
+        AppColors.mutedInk,
+      ),
+      FileArchiveStatus.failed => (
+        '文件归档遇到问题',
+        '本地记录没有受到影响',
+        Icons.error_outline,
+        AppColors.warm,
+      ),
+      FileArchiveStatus.idle => (
+        '正在准备文件归档',
+        'ToMyself/Letters',
+        Icons.folder_outlined,
+        AppColors.mutedInk,
+      ),
+    };
+    final needsDirectory =
+        location == null ||
+        location == FileArchiveLocation.onDevice ||
+        state.status == FileArchiveStatus.failed;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 22),
+      decoration: const BoxDecoration(
+        border: Border.symmetric(horizontal: BorderSide(color: AppColors.line)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            '文件归档',
+            style: Theme.of(
+              context,
+            ).textTheme.labelLarge?.copyWith(color: AppColors.mutedInk),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEEF0EF),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(icon, color: color),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppColors.mutedInk,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (syncing)
+                const SizedBox.square(
+                  dimension: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+            ],
+          ),
+          if (state.status != FileArchiveStatus.unavailable) ...[
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: syncing
+                  ? null
+                  : needsDirectory
+                  ? onChooseDirectory
+                  : onSync,
+              icon: Icon(
+                needsDirectory ? Icons.create_new_folder_outlined : Icons.sync,
+              ),
+              label: Text(needsDirectory ? '选择 iCloud 文件夹' : '立即归档'),
+            ),
+            if (!needsDirectory) ...[
+              const SizedBox(height: 6),
+              TextButton.icon(
+                onPressed: syncing ? null : onChooseDirectory,
+                icon: const Icon(Icons.drive_file_move_outline),
+                label: const Text('更换文件夹'),
+              ),
+            ],
+          ],
+        ],
+      ),
     );
   }
 }

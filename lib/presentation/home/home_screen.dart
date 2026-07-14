@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../application/file_archive_coordinator.dart';
 import '../../application/mail_sync_coordinator.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/remote/google_gmail_session.dart';
@@ -20,11 +21,13 @@ class HomeScreen extends StatefulWidget {
     required this.repository,
     this.gmailSession,
     this.syncCoordinator,
+    this.fileArchiveCoordinator,
   });
 
   final LetterRepository repository;
   final GoogleGmailSession? gmailSession;
   final MailSyncCoordinator? syncCoordinator;
+  final FileArchiveCoordinator? fileArchiveCoordinator;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -37,6 +40,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final fileArchiveCoordinator = widget.fileArchiveCoordinator;
+    if (fileArchiveCoordinator != null) {
+      unawaited(fileArchiveCoordinator.syncAll());
+    }
   }
 
   @override
@@ -52,6 +59,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       if (syncCoordinator != null) {
         unawaited(syncCoordinator.pushPending());
       }
+      final fileArchiveCoordinator = widget.fileArchiveCoordinator;
+      if (fileArchiveCoordinator != null) {
+        unawaited(fileArchiveCoordinator.syncAll());
+      }
     }
   }
 
@@ -62,6 +73,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         builder: (_) => ComposeScreen(
           repository: widget.repository,
           syncCoordinator: widget.syncCoordinator,
+          fileArchiveCoordinator: widget.fileArchiveCoordinator,
         ),
       ),
     );
@@ -76,6 +88,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           repository: widget.repository,
           threadId: threadId,
           syncCoordinator: widget.syncCoordinator,
+          fileArchiveCoordinator: widget.fileArchiveCoordinator,
         ),
       ),
     );
@@ -100,6 +113,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             StorageScreen(
               session: widget.gmailSession!,
               syncCoordinator: widget.syncCoordinator!,
+              fileArchiveCoordinator: widget.fileArchiveCoordinator,
             ),
         ],
       ),
