@@ -4,10 +4,11 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../domain/letter_repository.dart';
+import '../../domain/mail_sync.dart';
 import '../../domain/models.dart';
 import 'app_database.dart';
 
-final class DriftLetterRepository implements LetterRepository {
+final class DriftLetterRepository implements LetterRepository, MailSyncStore {
   DriftLetterRepository(this._database, {Uuid? uuid})
     : _uuid = uuid ?? const Uuid();
 
@@ -65,13 +66,19 @@ final class DriftLetterRepository implements LetterRepository {
         t.subject AS thread_subject,
         t.created_at_ms AS thread_created_at_ms,
         t.updated_at_ms AS thread_updated_at_ms,
+        t.remote_thread_id,
         m.id AS message_id,
         m.parent_message_id,
         m.subject AS message_subject,
         m.body,
         m.created_at_ms AS message_created_at_ms,
         m.sync_state,
-        m.remote_message_id
+        m.rfc_message_id,
+        m.remote_message_id,
+        m.sync_attempts,
+        m.next_sync_at_ms,
+        m.last_sync_error,
+        m.last_synced_at_ms
       FROM thread_rows t
       JOIN message_rows m ON m.thread_id = t.id
       WHERE t.id = ?
@@ -89,6 +96,7 @@ final class DriftLetterRepository implements LetterRepository {
         subject: first.read<String>('thread_subject'),
         createdAt: _fromMs(first.read<int>('thread_created_at_ms')),
         updatedAt: _fromMs(first.read<int>('thread_updated_at_ms')),
+        remoteThreadId: first.readNullable<String>('remote_thread_id'),
         messages: rows
             .map(
               (row) => LetterMessage(
@@ -99,7 +107,16 @@ final class DriftLetterRepository implements LetterRepository {
                 body: row.read<String>('body'),
                 createdAt: _fromMs(row.read<int>('message_created_at_ms')),
                 syncState: _parseSyncState(row.read<String>('sync_state')),
+                rfcMessageId: row.read<String>('rfc_message_id'),
+                syncAttempts: row.read<int>('sync_attempts'),
                 remoteMessageId: row.readNullable<String>('remote_message_id'),
+                nextSyncAt: _fromNullableMs(
+                  row.readNullable<int>('next_sync_at_ms'),
+                ),
+                lastSyncError: row.readNullable<String>('last_sync_error'),
+                lastSyncAt: _fromNullableMs(
+                  row.readNullable<int>('last_synced_at_ms'),
+                ),
               ),
             )
             .toList(growable: false),
@@ -139,6 +156,7 @@ final class DriftLetterRepository implements LetterRepository {
               subject: normalizedSubject,
               body: normalizedBody,
               createdAtMs: now,
+              rfcMessageId: Value(_rfcMessageId(messageId)),
             ),
           );
     });
@@ -168,23 +186,216 @@ final class DriftLetterRepository implements LetterRepository {
     }
 
     final now = DateTime.now().millisecondsSinceEpoch;
+    final messageId = _uuid.v4();
     await _database.transaction(() async {
       await _database
           .into(_database.messageRows)
           .insert(
             MessageRowsCompanion.insert(
-              id: _uuid.v4(),
+              id: messageId,
               threadId: threadId,
               parentMessageId: Value(parentMessageId),
               subject: thread.subject,
               body: normalizedBody,
               createdAtMs: now,
+              rfcMessageId: Value(_rfcMessageId(messageId)),
             ),
           );
       await (_database.update(_database.threadRows)
             ..where((row) => row.id.equals(threadId)))
           .write(ThreadRowsCompanion(updatedAtMs: Value(now)));
     });
+  }
+
+  @override
+  Future<void> enqueueLocalMessages() async {
+    await (_database.update(_database.messageRows)..where(
+          (row) => row.syncState.equals(MessageSyncState.localOnly.name),
+        ))
+        .write(
+          MessageRowsCompanion(
+            syncState: Value(MessageSyncState.pending.name),
+            nextSyncAtMs: const Value(null),
+            lastSyncError: const Value(null),
+          ),
+        );
+  }
+
+  @override
+  Future<void> recoverInterruptedSends() async {
+    await (_database.update(_database.messageRows)
+          ..where((row) => row.syncState.equals(MessageSyncState.sending.name)))
+        .write(
+          MessageRowsCompanion(
+            syncState: Value(MessageSyncState.pending.name),
+            nextSyncAtMs: const Value(null),
+            lastSyncError: const Value('上次发送被中断，将重新核对'),
+          ),
+        );
+  }
+
+  @override
+  Future<OutgoingMail?> nextPendingMessage({
+    required DateTime dueBefore,
+  }) async {
+    final rows = await _database
+        .customSelect(
+          '''
+      SELECT
+        m.id,
+        m.thread_id,
+        m.parent_message_id,
+        m.subject,
+        m.body,
+        m.created_at_ms,
+        m.rfc_message_id,
+        m.sync_attempts,
+        t.remote_thread_id,
+        parent.rfc_message_id AS parent_rfc_message_id,
+        parent.remote_message_id AS parent_remote_message_id,
+        parent.sync_state AS parent_sync_state
+      FROM message_rows m
+      JOIN thread_rows t ON t.id = m.thread_id
+      LEFT JOIN message_rows parent ON parent.id = m.parent_message_id
+      WHERE m.sync_state = ?
+        AND (m.next_sync_at_ms IS NULL OR m.next_sync_at_ms <= ?)
+      ORDER BY m.created_at_ms ASC, m.id ASC
+      LIMIT 100
+      ''',
+          variables: [
+            Variable.withString(MessageSyncState.pending.name),
+            Variable.withInt(dueBefore.millisecondsSinceEpoch),
+          ],
+          readsFrom: {_database.threadRows, _database.messageRows},
+        )
+        .get();
+
+    for (final row in rows) {
+      final parentId = row.readNullable<String>('parent_message_id');
+      final remoteThreadId = row.readNullable<String>('remote_thread_id');
+      if (parentId != null) {
+        final parentIsSynced =
+            row.readNullable<String>('parent_sync_state') ==
+            MessageSyncState.synced.name;
+        final parentHasRemoteId =
+            row.readNullable<String>('parent_remote_message_id') != null;
+        if (!parentIsSynced || !parentHasRemoteId || remoteThreadId == null) {
+          continue;
+        }
+      }
+
+      final threadId = row.read<String>('thread_id');
+      final references = await _referenceChain(threadId, parentId);
+      return OutgoingMail(
+        localMessageId: row.read<String>('id'),
+        localThreadId: threadId,
+        localParentMessageId: parentId,
+        subject: row.read<String>('subject'),
+        body: row.read<String>('body'),
+        createdAt: _fromMs(row.read<int>('created_at_ms')),
+        rfcMessageId: row.read<String>('rfc_message_id'),
+        inReplyTo: row.readNullable<String>('parent_rfc_message_id'),
+        references: references,
+        remoteThreadId: remoteThreadId,
+        previousAttempts: row.read<int>('sync_attempts'),
+      );
+    }
+    return null;
+  }
+
+  @override
+  Future<int> markSending(String localMessageId, {required DateTime at}) {
+    return _database.transaction(() async {
+      final message = await (_database.select(
+        _database.messageRows,
+      )..where((row) => row.id.equals(localMessageId))).getSingle();
+      if (message.syncState != MessageSyncState.pending.name) {
+        throw StateError('Only pending messages can be sent.');
+      }
+      final attempts = message.syncAttempts + 1;
+      await (_database.update(
+        _database.messageRows,
+      )..where((row) => row.id.equals(localMessageId))).write(
+        MessageRowsCompanion(
+          syncState: Value(MessageSyncState.sending.name),
+          syncAttempts: Value(attempts),
+          lastSyncAttemptAtMs: Value(at.millisecondsSinceEpoch),
+          nextSyncAtMs: const Value(null),
+          lastSyncError: const Value(null),
+        ),
+      );
+      return attempts;
+    });
+  }
+
+  @override
+  Future<void> markSynced(
+    String localMessageId,
+    RemoteMailIdentity remote, {
+    required DateTime at,
+  }) {
+    return _database.transaction(() async {
+      final message = await (_database.select(
+        _database.messageRows,
+      )..where((row) => row.id.equals(localMessageId))).getSingle();
+      final thread = await (_database.select(
+        _database.threadRows,
+      )..where((row) => row.id.equals(message.threadId))).getSingle();
+      final existingThreadId = thread.remoteThreadId;
+      if (existingThreadId != null && existingThreadId != remote.threadId) {
+        throw StateError('Gmail returned a different thread for this message.');
+      }
+
+      await (_database.update(
+        _database.messageRows,
+      )..where((row) => row.id.equals(localMessageId))).write(
+        MessageRowsCompanion(
+          syncState: Value(MessageSyncState.synced.name),
+          remoteMessageId: Value(remote.messageId),
+          nextSyncAtMs: const Value(null),
+          lastSyncError: const Value(null),
+          lastSyncedAtMs: Value(at.millisecondsSinceEpoch),
+        ),
+      );
+      if (existingThreadId == null) {
+        await (_database.update(_database.threadRows)
+              ..where((row) => row.id.equals(message.threadId)))
+            .write(ThreadRowsCompanion(remoteThreadId: Value(remote.threadId)));
+      }
+    });
+  }
+
+  @override
+  Future<void> markForRetry(
+    String localMessageId, {
+    required DateTime? nextAttemptAt,
+    required String error,
+  }) async {
+    await (_database.update(
+      _database.messageRows,
+    )..where((row) => row.id.equals(localMessageId))).write(
+      MessageRowsCompanion(
+        syncState: Value(MessageSyncState.pending.name),
+        nextSyncAtMs: Value(nextAttemptAt?.millisecondsSinceEpoch),
+        lastSyncError: Value(error),
+      ),
+    );
+  }
+
+  @override
+  Future<void> markFailed(
+    String localMessageId, {
+    required String error,
+  }) async {
+    await (_database.update(
+      _database.messageRows,
+    )..where((row) => row.id.equals(localMessageId))).write(
+      MessageRowsCompanion(
+        syncState: Value(MessageSyncState.failed.name),
+        nextSyncAtMs: const Value(null),
+        lastSyncError: Value(error),
+      ),
+    );
   }
 
   @override
@@ -273,6 +484,33 @@ final class DriftLetterRepository implements LetterRepository {
 
   static DateTime _fromMs(int value) =>
       DateTime.fromMillisecondsSinceEpoch(value);
+
+  static DateTime? _fromNullableMs(int? value) =>
+      value == null ? null : _fromMs(value);
+
+  static String _rfcMessageId(String localMessageId) =>
+      '<$localMessageId@app.tomyself>';
+
+  Future<List<String>> _referenceChain(
+    String threadId,
+    String? parentMessageId,
+  ) async {
+    if (parentMessageId == null) return const [];
+    final messages = await (_database.select(
+      _database.messageRows,
+    )..where((row) => row.threadId.equals(threadId))).get();
+    final byId = {for (final message in messages) message.id: message};
+    final visited = <String>{};
+    final references = <String>[];
+    String? currentId = parentMessageId;
+    while (currentId != null && visited.add(currentId)) {
+      final current = byId[currentId];
+      if (current == null) break;
+      references.insert(0, current.rfcMessageId);
+      currentId = current.parentMessageId;
+    }
+    return references;
+  }
 
   static MessageSyncState _parseSyncState(String value) =>
       MessageSyncState.values.firstWhere(

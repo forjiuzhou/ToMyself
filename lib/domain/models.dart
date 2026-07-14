@@ -1,4 +1,4 @@
-enum MessageSyncState { localOnly, pending, synced, failed }
+enum MessageSyncState { localOnly, pending, sending, synced, failed }
 
 class LetterMessage {
   const LetterMessage({
@@ -8,8 +8,13 @@ class LetterMessage {
     required this.body,
     required this.createdAt,
     required this.syncState,
+    required this.rfcMessageId,
+    required this.syncAttempts,
     this.parentMessageId,
     this.remoteMessageId,
+    this.nextSyncAt,
+    this.lastSyncError,
+    this.lastSyncAt,
   });
 
   final String id;
@@ -19,7 +24,12 @@ class LetterMessage {
   final String body;
   final DateTime createdAt;
   final MessageSyncState syncState;
+  final String rfcMessageId;
+  final int syncAttempts;
   final String? remoteMessageId;
+  final DateTime? nextSyncAt;
+  final String? lastSyncError;
+  final DateTime? lastSyncAt;
 }
 
 class LetterThread {
@@ -29,6 +39,7 @@ class LetterThread {
     required this.createdAt,
     required this.updatedAt,
     required this.messages,
+    this.remoteThreadId,
   });
 
   final String id;
@@ -36,6 +47,7 @@ class LetterThread {
   final DateTime createdAt;
   final DateTime updatedAt;
   final List<LetterMessage> messages;
+  final String? remoteThreadId;
 }
 
 class ThreadSummary {

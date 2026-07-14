@@ -51,8 +51,25 @@ class $ThreadRowsTable extends ThreadRows
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _remoteThreadIdMeta = const VerificationMeta(
+    'remoteThreadId',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, subject, createdAtMs, updatedAtMs];
+  late final GeneratedColumn<String> remoteThreadId = GeneratedColumn<String>(
+    'remote_thread_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    subject,
+    createdAtMs,
+    updatedAtMs,
+    remoteThreadId,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -100,6 +117,15 @@ class $ThreadRowsTable extends ThreadRows
     } else if (isInserting) {
       context.missing(_updatedAtMsMeta);
     }
+    if (data.containsKey('remote_thread_id')) {
+      context.handle(
+        _remoteThreadIdMeta,
+        remoteThreadId.isAcceptableOrUnknown(
+          data['remote_thread_id']!,
+          _remoteThreadIdMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -125,6 +151,10 @@ class $ThreadRowsTable extends ThreadRows
         DriftSqlType.int,
         data['${effectivePrefix}updated_at_ms'],
       )!,
+      remoteThreadId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_thread_id'],
+      ),
     );
   }
 
@@ -139,11 +169,13 @@ class ThreadRow extends DataClass implements Insertable<ThreadRow> {
   final String subject;
   final int createdAtMs;
   final int updatedAtMs;
+  final String? remoteThreadId;
   const ThreadRow({
     required this.id,
     required this.subject,
     required this.createdAtMs,
     required this.updatedAtMs,
+    this.remoteThreadId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -152,6 +184,9 @@ class ThreadRow extends DataClass implements Insertable<ThreadRow> {
     map['subject'] = Variable<String>(subject);
     map['created_at_ms'] = Variable<int>(createdAtMs);
     map['updated_at_ms'] = Variable<int>(updatedAtMs);
+    if (!nullToAbsent || remoteThreadId != null) {
+      map['remote_thread_id'] = Variable<String>(remoteThreadId);
+    }
     return map;
   }
 
@@ -161,6 +196,9 @@ class ThreadRow extends DataClass implements Insertable<ThreadRow> {
       subject: Value(subject),
       createdAtMs: Value(createdAtMs),
       updatedAtMs: Value(updatedAtMs),
+      remoteThreadId: remoteThreadId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteThreadId),
     );
   }
 
@@ -174,6 +212,7 @@ class ThreadRow extends DataClass implements Insertable<ThreadRow> {
       subject: serializer.fromJson<String>(json['subject']),
       createdAtMs: serializer.fromJson<int>(json['createdAtMs']),
       updatedAtMs: serializer.fromJson<int>(json['updatedAtMs']),
+      remoteThreadId: serializer.fromJson<String?>(json['remoteThreadId']),
     );
   }
   @override
@@ -184,6 +223,7 @@ class ThreadRow extends DataClass implements Insertable<ThreadRow> {
       'subject': serializer.toJson<String>(subject),
       'createdAtMs': serializer.toJson<int>(createdAtMs),
       'updatedAtMs': serializer.toJson<int>(updatedAtMs),
+      'remoteThreadId': serializer.toJson<String?>(remoteThreadId),
     };
   }
 
@@ -192,11 +232,15 @@ class ThreadRow extends DataClass implements Insertable<ThreadRow> {
     String? subject,
     int? createdAtMs,
     int? updatedAtMs,
+    Value<String?> remoteThreadId = const Value.absent(),
   }) => ThreadRow(
     id: id ?? this.id,
     subject: subject ?? this.subject,
     createdAtMs: createdAtMs ?? this.createdAtMs,
     updatedAtMs: updatedAtMs ?? this.updatedAtMs,
+    remoteThreadId: remoteThreadId.present
+        ? remoteThreadId.value
+        : this.remoteThreadId,
   );
   ThreadRow copyWithCompanion(ThreadRowsCompanion data) {
     return ThreadRow(
@@ -208,6 +252,9 @@ class ThreadRow extends DataClass implements Insertable<ThreadRow> {
       updatedAtMs: data.updatedAtMs.present
           ? data.updatedAtMs.value
           : this.updatedAtMs,
+      remoteThreadId: data.remoteThreadId.present
+          ? data.remoteThreadId.value
+          : this.remoteThreadId,
     );
   }
 
@@ -217,13 +264,15 @@ class ThreadRow extends DataClass implements Insertable<ThreadRow> {
           ..write('id: $id, ')
           ..write('subject: $subject, ')
           ..write('createdAtMs: $createdAtMs, ')
-          ..write('updatedAtMs: $updatedAtMs')
+          ..write('updatedAtMs: $updatedAtMs, ')
+          ..write('remoteThreadId: $remoteThreadId')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, subject, createdAtMs, updatedAtMs);
+  int get hashCode =>
+      Object.hash(id, subject, createdAtMs, updatedAtMs, remoteThreadId);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -231,7 +280,8 @@ class ThreadRow extends DataClass implements Insertable<ThreadRow> {
           other.id == this.id &&
           other.subject == this.subject &&
           other.createdAtMs == this.createdAtMs &&
-          other.updatedAtMs == this.updatedAtMs);
+          other.updatedAtMs == this.updatedAtMs &&
+          other.remoteThreadId == this.remoteThreadId);
 }
 
 class ThreadRowsCompanion extends UpdateCompanion<ThreadRow> {
@@ -239,12 +289,14 @@ class ThreadRowsCompanion extends UpdateCompanion<ThreadRow> {
   final Value<String> subject;
   final Value<int> createdAtMs;
   final Value<int> updatedAtMs;
+  final Value<String?> remoteThreadId;
   final Value<int> rowid;
   const ThreadRowsCompanion({
     this.id = const Value.absent(),
     this.subject = const Value.absent(),
     this.createdAtMs = const Value.absent(),
     this.updatedAtMs = const Value.absent(),
+    this.remoteThreadId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ThreadRowsCompanion.insert({
@@ -252,6 +304,7 @@ class ThreadRowsCompanion extends UpdateCompanion<ThreadRow> {
     required String subject,
     required int createdAtMs,
     required int updatedAtMs,
+    this.remoteThreadId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        subject = Value(subject),
@@ -262,6 +315,7 @@ class ThreadRowsCompanion extends UpdateCompanion<ThreadRow> {
     Expression<String>? subject,
     Expression<int>? createdAtMs,
     Expression<int>? updatedAtMs,
+    Expression<String>? remoteThreadId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -269,6 +323,7 @@ class ThreadRowsCompanion extends UpdateCompanion<ThreadRow> {
       if (subject != null) 'subject': subject,
       if (createdAtMs != null) 'created_at_ms': createdAtMs,
       if (updatedAtMs != null) 'updated_at_ms': updatedAtMs,
+      if (remoteThreadId != null) 'remote_thread_id': remoteThreadId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -278,6 +333,7 @@ class ThreadRowsCompanion extends UpdateCompanion<ThreadRow> {
     Value<String>? subject,
     Value<int>? createdAtMs,
     Value<int>? updatedAtMs,
+    Value<String?>? remoteThreadId,
     Value<int>? rowid,
   }) {
     return ThreadRowsCompanion(
@@ -285,6 +341,7 @@ class ThreadRowsCompanion extends UpdateCompanion<ThreadRow> {
       subject: subject ?? this.subject,
       createdAtMs: createdAtMs ?? this.createdAtMs,
       updatedAtMs: updatedAtMs ?? this.updatedAtMs,
+      remoteThreadId: remoteThreadId ?? this.remoteThreadId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -304,6 +361,9 @@ class ThreadRowsCompanion extends UpdateCompanion<ThreadRow> {
     if (updatedAtMs.present) {
       map['updated_at_ms'] = Variable<int>(updatedAtMs.value);
     }
+    if (remoteThreadId.present) {
+      map['remote_thread_id'] = Variable<String>(remoteThreadId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -317,6 +377,7 @@ class ThreadRowsCompanion extends UpdateCompanion<ThreadRow> {
           ..write('subject: $subject, ')
           ..write('createdAtMs: $createdAtMs, ')
           ..write('updatedAtMs: $updatedAtMs, ')
+          ..write('remoteThreadId: $remoteThreadId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -406,6 +467,18 @@ class $MessageRowsTable extends MessageRows
     requiredDuringInsert: false,
     defaultValue: const Constant('localOnly'),
   );
+  static const VerificationMeta _rfcMessageIdMeta = const VerificationMeta(
+    'rfcMessageId',
+  );
+  @override
+  late final GeneratedColumn<String> rfcMessageId = GeneratedColumn<String>(
+    'rfc_message_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   static const VerificationMeta _remoteMessageIdMeta = const VerificationMeta(
     'remoteMessageId',
   );
@@ -417,6 +490,61 @@ class $MessageRowsTable extends MessageRows
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _syncAttemptsMeta = const VerificationMeta(
+    'syncAttempts',
+  );
+  @override
+  late final GeneratedColumn<int> syncAttempts = GeneratedColumn<int>(
+    'sync_attempts',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _nextSyncAtMsMeta = const VerificationMeta(
+    'nextSyncAtMs',
+  );
+  @override
+  late final GeneratedColumn<int> nextSyncAtMs = GeneratedColumn<int>(
+    'next_sync_at_ms',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastSyncErrorMeta = const VerificationMeta(
+    'lastSyncError',
+  );
+  @override
+  late final GeneratedColumn<String> lastSyncError = GeneratedColumn<String>(
+    'last_sync_error',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastSyncAttemptAtMsMeta =
+      const VerificationMeta('lastSyncAttemptAtMs');
+  @override
+  late final GeneratedColumn<int> lastSyncAttemptAtMs = GeneratedColumn<int>(
+    'last_sync_attempt_at_ms',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastSyncedAtMsMeta = const VerificationMeta(
+    'lastSyncedAtMs',
+  );
+  @override
+  late final GeneratedColumn<int> lastSyncedAtMs = GeneratedColumn<int>(
+    'last_synced_at_ms',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -426,7 +554,13 @@ class $MessageRowsTable extends MessageRows
     body,
     createdAtMs,
     syncState,
+    rfcMessageId,
     remoteMessageId,
+    syncAttempts,
+    nextSyncAtMs,
+    lastSyncError,
+    lastSyncAttemptAtMs,
+    lastSyncedAtMs,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -495,12 +629,66 @@ class $MessageRowsTable extends MessageRows
         syncState.isAcceptableOrUnknown(data['sync_state']!, _syncStateMeta),
       );
     }
+    if (data.containsKey('rfc_message_id')) {
+      context.handle(
+        _rfcMessageIdMeta,
+        rfcMessageId.isAcceptableOrUnknown(
+          data['rfc_message_id']!,
+          _rfcMessageIdMeta,
+        ),
+      );
+    }
     if (data.containsKey('remote_message_id')) {
       context.handle(
         _remoteMessageIdMeta,
         remoteMessageId.isAcceptableOrUnknown(
           data['remote_message_id']!,
           _remoteMessageIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('sync_attempts')) {
+      context.handle(
+        _syncAttemptsMeta,
+        syncAttempts.isAcceptableOrUnknown(
+          data['sync_attempts']!,
+          _syncAttemptsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('next_sync_at_ms')) {
+      context.handle(
+        _nextSyncAtMsMeta,
+        nextSyncAtMs.isAcceptableOrUnknown(
+          data['next_sync_at_ms']!,
+          _nextSyncAtMsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_sync_error')) {
+      context.handle(
+        _lastSyncErrorMeta,
+        lastSyncError.isAcceptableOrUnknown(
+          data['last_sync_error']!,
+          _lastSyncErrorMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_sync_attempt_at_ms')) {
+      context.handle(
+        _lastSyncAttemptAtMsMeta,
+        lastSyncAttemptAtMs.isAcceptableOrUnknown(
+          data['last_sync_attempt_at_ms']!,
+          _lastSyncAttemptAtMsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_synced_at_ms')) {
+      context.handle(
+        _lastSyncedAtMsMeta,
+        lastSyncedAtMs.isAcceptableOrUnknown(
+          data['last_synced_at_ms']!,
+          _lastSyncedAtMsMeta,
         ),
       );
     }
@@ -541,9 +729,33 @@ class $MessageRowsTable extends MessageRows
         DriftSqlType.string,
         data['${effectivePrefix}sync_state'],
       )!,
+      rfcMessageId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}rfc_message_id'],
+      )!,
       remoteMessageId: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}remote_message_id'],
+      ),
+      syncAttempts: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}sync_attempts'],
+      )!,
+      nextSyncAtMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}next_sync_at_ms'],
+      ),
+      lastSyncError: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_sync_error'],
+      ),
+      lastSyncAttemptAtMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_sync_attempt_at_ms'],
+      ),
+      lastSyncedAtMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_synced_at_ms'],
       ),
     );
   }
@@ -562,7 +774,13 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
   final String body;
   final int createdAtMs;
   final String syncState;
+  final String rfcMessageId;
   final String? remoteMessageId;
+  final int syncAttempts;
+  final int? nextSyncAtMs;
+  final String? lastSyncError;
+  final int? lastSyncAttemptAtMs;
+  final int? lastSyncedAtMs;
   const MessageRow({
     required this.id,
     required this.threadId,
@@ -571,7 +789,13 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
     required this.body,
     required this.createdAtMs,
     required this.syncState,
+    required this.rfcMessageId,
     this.remoteMessageId,
+    required this.syncAttempts,
+    this.nextSyncAtMs,
+    this.lastSyncError,
+    this.lastSyncAttemptAtMs,
+    this.lastSyncedAtMs,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -585,8 +809,22 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
     map['body'] = Variable<String>(body);
     map['created_at_ms'] = Variable<int>(createdAtMs);
     map['sync_state'] = Variable<String>(syncState);
+    map['rfc_message_id'] = Variable<String>(rfcMessageId);
     if (!nullToAbsent || remoteMessageId != null) {
       map['remote_message_id'] = Variable<String>(remoteMessageId);
+    }
+    map['sync_attempts'] = Variable<int>(syncAttempts);
+    if (!nullToAbsent || nextSyncAtMs != null) {
+      map['next_sync_at_ms'] = Variable<int>(nextSyncAtMs);
+    }
+    if (!nullToAbsent || lastSyncError != null) {
+      map['last_sync_error'] = Variable<String>(lastSyncError);
+    }
+    if (!nullToAbsent || lastSyncAttemptAtMs != null) {
+      map['last_sync_attempt_at_ms'] = Variable<int>(lastSyncAttemptAtMs);
+    }
+    if (!nullToAbsent || lastSyncedAtMs != null) {
+      map['last_synced_at_ms'] = Variable<int>(lastSyncedAtMs);
     }
     return map;
   }
@@ -602,9 +840,23 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       body: Value(body),
       createdAtMs: Value(createdAtMs),
       syncState: Value(syncState),
+      rfcMessageId: Value(rfcMessageId),
       remoteMessageId: remoteMessageId == null && nullToAbsent
           ? const Value.absent()
           : Value(remoteMessageId),
+      syncAttempts: Value(syncAttempts),
+      nextSyncAtMs: nextSyncAtMs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nextSyncAtMs),
+      lastSyncError: lastSyncError == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastSyncError),
+      lastSyncAttemptAtMs: lastSyncAttemptAtMs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastSyncAttemptAtMs),
+      lastSyncedAtMs: lastSyncedAtMs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastSyncedAtMs),
     );
   }
 
@@ -621,7 +873,15 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       body: serializer.fromJson<String>(json['body']),
       createdAtMs: serializer.fromJson<int>(json['createdAtMs']),
       syncState: serializer.fromJson<String>(json['syncState']),
+      rfcMessageId: serializer.fromJson<String>(json['rfcMessageId']),
       remoteMessageId: serializer.fromJson<String?>(json['remoteMessageId']),
+      syncAttempts: serializer.fromJson<int>(json['syncAttempts']),
+      nextSyncAtMs: serializer.fromJson<int?>(json['nextSyncAtMs']),
+      lastSyncError: serializer.fromJson<String?>(json['lastSyncError']),
+      lastSyncAttemptAtMs: serializer.fromJson<int?>(
+        json['lastSyncAttemptAtMs'],
+      ),
+      lastSyncedAtMs: serializer.fromJson<int?>(json['lastSyncedAtMs']),
     );
   }
   @override
@@ -635,7 +895,13 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       'body': serializer.toJson<String>(body),
       'createdAtMs': serializer.toJson<int>(createdAtMs),
       'syncState': serializer.toJson<String>(syncState),
+      'rfcMessageId': serializer.toJson<String>(rfcMessageId),
       'remoteMessageId': serializer.toJson<String?>(remoteMessageId),
+      'syncAttempts': serializer.toJson<int>(syncAttempts),
+      'nextSyncAtMs': serializer.toJson<int?>(nextSyncAtMs),
+      'lastSyncError': serializer.toJson<String?>(lastSyncError),
+      'lastSyncAttemptAtMs': serializer.toJson<int?>(lastSyncAttemptAtMs),
+      'lastSyncedAtMs': serializer.toJson<int?>(lastSyncedAtMs),
     };
   }
 
@@ -647,7 +913,13 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
     String? body,
     int? createdAtMs,
     String? syncState,
+    String? rfcMessageId,
     Value<String?> remoteMessageId = const Value.absent(),
+    int? syncAttempts,
+    Value<int?> nextSyncAtMs = const Value.absent(),
+    Value<String?> lastSyncError = const Value.absent(),
+    Value<int?> lastSyncAttemptAtMs = const Value.absent(),
+    Value<int?> lastSyncedAtMs = const Value.absent(),
   }) => MessageRow(
     id: id ?? this.id,
     threadId: threadId ?? this.threadId,
@@ -658,9 +930,21 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
     body: body ?? this.body,
     createdAtMs: createdAtMs ?? this.createdAtMs,
     syncState: syncState ?? this.syncState,
+    rfcMessageId: rfcMessageId ?? this.rfcMessageId,
     remoteMessageId: remoteMessageId.present
         ? remoteMessageId.value
         : this.remoteMessageId,
+    syncAttempts: syncAttempts ?? this.syncAttempts,
+    nextSyncAtMs: nextSyncAtMs.present ? nextSyncAtMs.value : this.nextSyncAtMs,
+    lastSyncError: lastSyncError.present
+        ? lastSyncError.value
+        : this.lastSyncError,
+    lastSyncAttemptAtMs: lastSyncAttemptAtMs.present
+        ? lastSyncAttemptAtMs.value
+        : this.lastSyncAttemptAtMs,
+    lastSyncedAtMs: lastSyncedAtMs.present
+        ? lastSyncedAtMs.value
+        : this.lastSyncedAtMs,
   );
   MessageRow copyWithCompanion(MessageRowsCompanion data) {
     return MessageRow(
@@ -675,9 +959,27 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
           ? data.createdAtMs.value
           : this.createdAtMs,
       syncState: data.syncState.present ? data.syncState.value : this.syncState,
+      rfcMessageId: data.rfcMessageId.present
+          ? data.rfcMessageId.value
+          : this.rfcMessageId,
       remoteMessageId: data.remoteMessageId.present
           ? data.remoteMessageId.value
           : this.remoteMessageId,
+      syncAttempts: data.syncAttempts.present
+          ? data.syncAttempts.value
+          : this.syncAttempts,
+      nextSyncAtMs: data.nextSyncAtMs.present
+          ? data.nextSyncAtMs.value
+          : this.nextSyncAtMs,
+      lastSyncError: data.lastSyncError.present
+          ? data.lastSyncError.value
+          : this.lastSyncError,
+      lastSyncAttemptAtMs: data.lastSyncAttemptAtMs.present
+          ? data.lastSyncAttemptAtMs.value
+          : this.lastSyncAttemptAtMs,
+      lastSyncedAtMs: data.lastSyncedAtMs.present
+          ? data.lastSyncedAtMs.value
+          : this.lastSyncedAtMs,
     );
   }
 
@@ -691,7 +993,13 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
           ..write('body: $body, ')
           ..write('createdAtMs: $createdAtMs, ')
           ..write('syncState: $syncState, ')
-          ..write('remoteMessageId: $remoteMessageId')
+          ..write('rfcMessageId: $rfcMessageId, ')
+          ..write('remoteMessageId: $remoteMessageId, ')
+          ..write('syncAttempts: $syncAttempts, ')
+          ..write('nextSyncAtMs: $nextSyncAtMs, ')
+          ..write('lastSyncError: $lastSyncError, ')
+          ..write('lastSyncAttemptAtMs: $lastSyncAttemptAtMs, ')
+          ..write('lastSyncedAtMs: $lastSyncedAtMs')
           ..write(')'))
         .toString();
   }
@@ -705,7 +1013,13 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
     body,
     createdAtMs,
     syncState,
+    rfcMessageId,
     remoteMessageId,
+    syncAttempts,
+    nextSyncAtMs,
+    lastSyncError,
+    lastSyncAttemptAtMs,
+    lastSyncedAtMs,
   );
   @override
   bool operator ==(Object other) =>
@@ -718,7 +1032,13 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
           other.body == this.body &&
           other.createdAtMs == this.createdAtMs &&
           other.syncState == this.syncState &&
-          other.remoteMessageId == this.remoteMessageId);
+          other.rfcMessageId == this.rfcMessageId &&
+          other.remoteMessageId == this.remoteMessageId &&
+          other.syncAttempts == this.syncAttempts &&
+          other.nextSyncAtMs == this.nextSyncAtMs &&
+          other.lastSyncError == this.lastSyncError &&
+          other.lastSyncAttemptAtMs == this.lastSyncAttemptAtMs &&
+          other.lastSyncedAtMs == this.lastSyncedAtMs);
 }
 
 class MessageRowsCompanion extends UpdateCompanion<MessageRow> {
@@ -729,7 +1049,13 @@ class MessageRowsCompanion extends UpdateCompanion<MessageRow> {
   final Value<String> body;
   final Value<int> createdAtMs;
   final Value<String> syncState;
+  final Value<String> rfcMessageId;
   final Value<String?> remoteMessageId;
+  final Value<int> syncAttempts;
+  final Value<int?> nextSyncAtMs;
+  final Value<String?> lastSyncError;
+  final Value<int?> lastSyncAttemptAtMs;
+  final Value<int?> lastSyncedAtMs;
   final Value<int> rowid;
   const MessageRowsCompanion({
     this.id = const Value.absent(),
@@ -739,7 +1065,13 @@ class MessageRowsCompanion extends UpdateCompanion<MessageRow> {
     this.body = const Value.absent(),
     this.createdAtMs = const Value.absent(),
     this.syncState = const Value.absent(),
+    this.rfcMessageId = const Value.absent(),
     this.remoteMessageId = const Value.absent(),
+    this.syncAttempts = const Value.absent(),
+    this.nextSyncAtMs = const Value.absent(),
+    this.lastSyncError = const Value.absent(),
+    this.lastSyncAttemptAtMs = const Value.absent(),
+    this.lastSyncedAtMs = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   MessageRowsCompanion.insert({
@@ -750,7 +1082,13 @@ class MessageRowsCompanion extends UpdateCompanion<MessageRow> {
     required String body,
     required int createdAtMs,
     this.syncState = const Value.absent(),
+    this.rfcMessageId = const Value.absent(),
     this.remoteMessageId = const Value.absent(),
+    this.syncAttempts = const Value.absent(),
+    this.nextSyncAtMs = const Value.absent(),
+    this.lastSyncError = const Value.absent(),
+    this.lastSyncAttemptAtMs = const Value.absent(),
+    this.lastSyncedAtMs = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        threadId = Value(threadId),
@@ -765,7 +1103,13 @@ class MessageRowsCompanion extends UpdateCompanion<MessageRow> {
     Expression<String>? body,
     Expression<int>? createdAtMs,
     Expression<String>? syncState,
+    Expression<String>? rfcMessageId,
     Expression<String>? remoteMessageId,
+    Expression<int>? syncAttempts,
+    Expression<int>? nextSyncAtMs,
+    Expression<String>? lastSyncError,
+    Expression<int>? lastSyncAttemptAtMs,
+    Expression<int>? lastSyncedAtMs,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -776,7 +1120,14 @@ class MessageRowsCompanion extends UpdateCompanion<MessageRow> {
       if (body != null) 'body': body,
       if (createdAtMs != null) 'created_at_ms': createdAtMs,
       if (syncState != null) 'sync_state': syncState,
+      if (rfcMessageId != null) 'rfc_message_id': rfcMessageId,
       if (remoteMessageId != null) 'remote_message_id': remoteMessageId,
+      if (syncAttempts != null) 'sync_attempts': syncAttempts,
+      if (nextSyncAtMs != null) 'next_sync_at_ms': nextSyncAtMs,
+      if (lastSyncError != null) 'last_sync_error': lastSyncError,
+      if (lastSyncAttemptAtMs != null)
+        'last_sync_attempt_at_ms': lastSyncAttemptAtMs,
+      if (lastSyncedAtMs != null) 'last_synced_at_ms': lastSyncedAtMs,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -789,7 +1140,13 @@ class MessageRowsCompanion extends UpdateCompanion<MessageRow> {
     Value<String>? body,
     Value<int>? createdAtMs,
     Value<String>? syncState,
+    Value<String>? rfcMessageId,
     Value<String?>? remoteMessageId,
+    Value<int>? syncAttempts,
+    Value<int?>? nextSyncAtMs,
+    Value<String?>? lastSyncError,
+    Value<int?>? lastSyncAttemptAtMs,
+    Value<int?>? lastSyncedAtMs,
     Value<int>? rowid,
   }) {
     return MessageRowsCompanion(
@@ -800,7 +1157,13 @@ class MessageRowsCompanion extends UpdateCompanion<MessageRow> {
       body: body ?? this.body,
       createdAtMs: createdAtMs ?? this.createdAtMs,
       syncState: syncState ?? this.syncState,
+      rfcMessageId: rfcMessageId ?? this.rfcMessageId,
       remoteMessageId: remoteMessageId ?? this.remoteMessageId,
+      syncAttempts: syncAttempts ?? this.syncAttempts,
+      nextSyncAtMs: nextSyncAtMs ?? this.nextSyncAtMs,
+      lastSyncError: lastSyncError ?? this.lastSyncError,
+      lastSyncAttemptAtMs: lastSyncAttemptAtMs ?? this.lastSyncAttemptAtMs,
+      lastSyncedAtMs: lastSyncedAtMs ?? this.lastSyncedAtMs,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -829,8 +1192,26 @@ class MessageRowsCompanion extends UpdateCompanion<MessageRow> {
     if (syncState.present) {
       map['sync_state'] = Variable<String>(syncState.value);
     }
+    if (rfcMessageId.present) {
+      map['rfc_message_id'] = Variable<String>(rfcMessageId.value);
+    }
     if (remoteMessageId.present) {
       map['remote_message_id'] = Variable<String>(remoteMessageId.value);
+    }
+    if (syncAttempts.present) {
+      map['sync_attempts'] = Variable<int>(syncAttempts.value);
+    }
+    if (nextSyncAtMs.present) {
+      map['next_sync_at_ms'] = Variable<int>(nextSyncAtMs.value);
+    }
+    if (lastSyncError.present) {
+      map['last_sync_error'] = Variable<String>(lastSyncError.value);
+    }
+    if (lastSyncAttemptAtMs.present) {
+      map['last_sync_attempt_at_ms'] = Variable<int>(lastSyncAttemptAtMs.value);
+    }
+    if (lastSyncedAtMs.present) {
+      map['last_synced_at_ms'] = Variable<int>(lastSyncedAtMs.value);
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -848,7 +1229,477 @@ class MessageRowsCompanion extends UpdateCompanion<MessageRow> {
           ..write('body: $body, ')
           ..write('createdAtMs: $createdAtMs, ')
           ..write('syncState: $syncState, ')
+          ..write('rfcMessageId: $rfcMessageId, ')
           ..write('remoteMessageId: $remoteMessageId, ')
+          ..write('syncAttempts: $syncAttempts, ')
+          ..write('nextSyncAtMs: $nextSyncAtMs, ')
+          ..write('lastSyncError: $lastSyncError, ')
+          ..write('lastSyncAttemptAtMs: $lastSyncAttemptAtMs, ')
+          ..write('lastSyncedAtMs: $lastSyncedAtMs, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SyncMetadataRowsTable extends SyncMetadataRows
+    with TableInfo<$SyncMetadataRowsTable, SyncMetadataRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SyncMetadataRowsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _accountKeyMeta = const VerificationMeta(
+    'accountKey',
+  );
+  @override
+  late final GeneratedColumn<String> accountKey = GeneratedColumn<String>(
+    'account_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _accountEmailMeta = const VerificationMeta(
+    'accountEmail',
+  );
+  @override
+  late final GeneratedColumn<String> accountEmail = GeneratedColumn<String>(
+    'account_email',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _remoteLabelIdMeta = const VerificationMeta(
+    'remoteLabelId',
+  );
+  @override
+  late final GeneratedColumn<String> remoteLabelId = GeneratedColumn<String>(
+    'remote_label_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _historyIdMeta = const VerificationMeta(
+    'historyId',
+  );
+  @override
+  late final GeneratedColumn<String> historyId = GeneratedColumn<String>(
+    'history_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastFullSyncAtMsMeta = const VerificationMeta(
+    'lastFullSyncAtMs',
+  );
+  @override
+  late final GeneratedColumn<int> lastFullSyncAtMs = GeneratedColumn<int>(
+    'last_full_sync_at_ms',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastIncrementalSyncAtMsMeta =
+      const VerificationMeta('lastIncrementalSyncAtMs');
+  @override
+  late final GeneratedColumn<int> lastIncrementalSyncAtMs =
+      GeneratedColumn<int>(
+        'last_incremental_sync_at_ms',
+        aliasedName,
+        true,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+      );
+  @override
+  List<GeneratedColumn> get $columns => [
+    accountKey,
+    accountEmail,
+    remoteLabelId,
+    historyId,
+    lastFullSyncAtMs,
+    lastIncrementalSyncAtMs,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'sync_metadata_rows';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SyncMetadataRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('account_key')) {
+      context.handle(
+        _accountKeyMeta,
+        accountKey.isAcceptableOrUnknown(data['account_key']!, _accountKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_accountKeyMeta);
+    }
+    if (data.containsKey('account_email')) {
+      context.handle(
+        _accountEmailMeta,
+        accountEmail.isAcceptableOrUnknown(
+          data['account_email']!,
+          _accountEmailMeta,
+        ),
+      );
+    }
+    if (data.containsKey('remote_label_id')) {
+      context.handle(
+        _remoteLabelIdMeta,
+        remoteLabelId.isAcceptableOrUnknown(
+          data['remote_label_id']!,
+          _remoteLabelIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('history_id')) {
+      context.handle(
+        _historyIdMeta,
+        historyId.isAcceptableOrUnknown(data['history_id']!, _historyIdMeta),
+      );
+    }
+    if (data.containsKey('last_full_sync_at_ms')) {
+      context.handle(
+        _lastFullSyncAtMsMeta,
+        lastFullSyncAtMs.isAcceptableOrUnknown(
+          data['last_full_sync_at_ms']!,
+          _lastFullSyncAtMsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_incremental_sync_at_ms')) {
+      context.handle(
+        _lastIncrementalSyncAtMsMeta,
+        lastIncrementalSyncAtMs.isAcceptableOrUnknown(
+          data['last_incremental_sync_at_ms']!,
+          _lastIncrementalSyncAtMsMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {accountKey};
+  @override
+  SyncMetadataRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SyncMetadataRow(
+      accountKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_key'],
+      )!,
+      accountEmail: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_email'],
+      ),
+      remoteLabelId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}remote_label_id'],
+      ),
+      historyId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}history_id'],
+      ),
+      lastFullSyncAtMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_full_sync_at_ms'],
+      ),
+      lastIncrementalSyncAtMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_incremental_sync_at_ms'],
+      ),
+    );
+  }
+
+  @override
+  $SyncMetadataRowsTable createAlias(String alias) {
+    return $SyncMetadataRowsTable(attachedDatabase, alias);
+  }
+}
+
+class SyncMetadataRow extends DataClass implements Insertable<SyncMetadataRow> {
+  final String accountKey;
+  final String? accountEmail;
+  final String? remoteLabelId;
+  final String? historyId;
+  final int? lastFullSyncAtMs;
+  final int? lastIncrementalSyncAtMs;
+  const SyncMetadataRow({
+    required this.accountKey,
+    this.accountEmail,
+    this.remoteLabelId,
+    this.historyId,
+    this.lastFullSyncAtMs,
+    this.lastIncrementalSyncAtMs,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['account_key'] = Variable<String>(accountKey);
+    if (!nullToAbsent || accountEmail != null) {
+      map['account_email'] = Variable<String>(accountEmail);
+    }
+    if (!nullToAbsent || remoteLabelId != null) {
+      map['remote_label_id'] = Variable<String>(remoteLabelId);
+    }
+    if (!nullToAbsent || historyId != null) {
+      map['history_id'] = Variable<String>(historyId);
+    }
+    if (!nullToAbsent || lastFullSyncAtMs != null) {
+      map['last_full_sync_at_ms'] = Variable<int>(lastFullSyncAtMs);
+    }
+    if (!nullToAbsent || lastIncrementalSyncAtMs != null) {
+      map['last_incremental_sync_at_ms'] = Variable<int>(
+        lastIncrementalSyncAtMs,
+      );
+    }
+    return map;
+  }
+
+  SyncMetadataRowsCompanion toCompanion(bool nullToAbsent) {
+    return SyncMetadataRowsCompanion(
+      accountKey: Value(accountKey),
+      accountEmail: accountEmail == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accountEmail),
+      remoteLabelId: remoteLabelId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(remoteLabelId),
+      historyId: historyId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(historyId),
+      lastFullSyncAtMs: lastFullSyncAtMs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastFullSyncAtMs),
+      lastIncrementalSyncAtMs: lastIncrementalSyncAtMs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastIncrementalSyncAtMs),
+    );
+  }
+
+  factory SyncMetadataRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SyncMetadataRow(
+      accountKey: serializer.fromJson<String>(json['accountKey']),
+      accountEmail: serializer.fromJson<String?>(json['accountEmail']),
+      remoteLabelId: serializer.fromJson<String?>(json['remoteLabelId']),
+      historyId: serializer.fromJson<String?>(json['historyId']),
+      lastFullSyncAtMs: serializer.fromJson<int?>(json['lastFullSyncAtMs']),
+      lastIncrementalSyncAtMs: serializer.fromJson<int?>(
+        json['lastIncrementalSyncAtMs'],
+      ),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'accountKey': serializer.toJson<String>(accountKey),
+      'accountEmail': serializer.toJson<String?>(accountEmail),
+      'remoteLabelId': serializer.toJson<String?>(remoteLabelId),
+      'historyId': serializer.toJson<String?>(historyId),
+      'lastFullSyncAtMs': serializer.toJson<int?>(lastFullSyncAtMs),
+      'lastIncrementalSyncAtMs': serializer.toJson<int?>(
+        lastIncrementalSyncAtMs,
+      ),
+    };
+  }
+
+  SyncMetadataRow copyWith({
+    String? accountKey,
+    Value<String?> accountEmail = const Value.absent(),
+    Value<String?> remoteLabelId = const Value.absent(),
+    Value<String?> historyId = const Value.absent(),
+    Value<int?> lastFullSyncAtMs = const Value.absent(),
+    Value<int?> lastIncrementalSyncAtMs = const Value.absent(),
+  }) => SyncMetadataRow(
+    accountKey: accountKey ?? this.accountKey,
+    accountEmail: accountEmail.present ? accountEmail.value : this.accountEmail,
+    remoteLabelId: remoteLabelId.present
+        ? remoteLabelId.value
+        : this.remoteLabelId,
+    historyId: historyId.present ? historyId.value : this.historyId,
+    lastFullSyncAtMs: lastFullSyncAtMs.present
+        ? lastFullSyncAtMs.value
+        : this.lastFullSyncAtMs,
+    lastIncrementalSyncAtMs: lastIncrementalSyncAtMs.present
+        ? lastIncrementalSyncAtMs.value
+        : this.lastIncrementalSyncAtMs,
+  );
+  SyncMetadataRow copyWithCompanion(SyncMetadataRowsCompanion data) {
+    return SyncMetadataRow(
+      accountKey: data.accountKey.present
+          ? data.accountKey.value
+          : this.accountKey,
+      accountEmail: data.accountEmail.present
+          ? data.accountEmail.value
+          : this.accountEmail,
+      remoteLabelId: data.remoteLabelId.present
+          ? data.remoteLabelId.value
+          : this.remoteLabelId,
+      historyId: data.historyId.present ? data.historyId.value : this.historyId,
+      lastFullSyncAtMs: data.lastFullSyncAtMs.present
+          ? data.lastFullSyncAtMs.value
+          : this.lastFullSyncAtMs,
+      lastIncrementalSyncAtMs: data.lastIncrementalSyncAtMs.present
+          ? data.lastIncrementalSyncAtMs.value
+          : this.lastIncrementalSyncAtMs,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncMetadataRow(')
+          ..write('accountKey: $accountKey, ')
+          ..write('accountEmail: $accountEmail, ')
+          ..write('remoteLabelId: $remoteLabelId, ')
+          ..write('historyId: $historyId, ')
+          ..write('lastFullSyncAtMs: $lastFullSyncAtMs, ')
+          ..write('lastIncrementalSyncAtMs: $lastIncrementalSyncAtMs')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    accountKey,
+    accountEmail,
+    remoteLabelId,
+    historyId,
+    lastFullSyncAtMs,
+    lastIncrementalSyncAtMs,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SyncMetadataRow &&
+          other.accountKey == this.accountKey &&
+          other.accountEmail == this.accountEmail &&
+          other.remoteLabelId == this.remoteLabelId &&
+          other.historyId == this.historyId &&
+          other.lastFullSyncAtMs == this.lastFullSyncAtMs &&
+          other.lastIncrementalSyncAtMs == this.lastIncrementalSyncAtMs);
+}
+
+class SyncMetadataRowsCompanion extends UpdateCompanion<SyncMetadataRow> {
+  final Value<String> accountKey;
+  final Value<String?> accountEmail;
+  final Value<String?> remoteLabelId;
+  final Value<String?> historyId;
+  final Value<int?> lastFullSyncAtMs;
+  final Value<int?> lastIncrementalSyncAtMs;
+  final Value<int> rowid;
+  const SyncMetadataRowsCompanion({
+    this.accountKey = const Value.absent(),
+    this.accountEmail = const Value.absent(),
+    this.remoteLabelId = const Value.absent(),
+    this.historyId = const Value.absent(),
+    this.lastFullSyncAtMs = const Value.absent(),
+    this.lastIncrementalSyncAtMs = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SyncMetadataRowsCompanion.insert({
+    required String accountKey,
+    this.accountEmail = const Value.absent(),
+    this.remoteLabelId = const Value.absent(),
+    this.historyId = const Value.absent(),
+    this.lastFullSyncAtMs = const Value.absent(),
+    this.lastIncrementalSyncAtMs = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : accountKey = Value(accountKey);
+  static Insertable<SyncMetadataRow> custom({
+    Expression<String>? accountKey,
+    Expression<String>? accountEmail,
+    Expression<String>? remoteLabelId,
+    Expression<String>? historyId,
+    Expression<int>? lastFullSyncAtMs,
+    Expression<int>? lastIncrementalSyncAtMs,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (accountKey != null) 'account_key': accountKey,
+      if (accountEmail != null) 'account_email': accountEmail,
+      if (remoteLabelId != null) 'remote_label_id': remoteLabelId,
+      if (historyId != null) 'history_id': historyId,
+      if (lastFullSyncAtMs != null) 'last_full_sync_at_ms': lastFullSyncAtMs,
+      if (lastIncrementalSyncAtMs != null)
+        'last_incremental_sync_at_ms': lastIncrementalSyncAtMs,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SyncMetadataRowsCompanion copyWith({
+    Value<String>? accountKey,
+    Value<String?>? accountEmail,
+    Value<String?>? remoteLabelId,
+    Value<String?>? historyId,
+    Value<int?>? lastFullSyncAtMs,
+    Value<int?>? lastIncrementalSyncAtMs,
+    Value<int>? rowid,
+  }) {
+    return SyncMetadataRowsCompanion(
+      accountKey: accountKey ?? this.accountKey,
+      accountEmail: accountEmail ?? this.accountEmail,
+      remoteLabelId: remoteLabelId ?? this.remoteLabelId,
+      historyId: historyId ?? this.historyId,
+      lastFullSyncAtMs: lastFullSyncAtMs ?? this.lastFullSyncAtMs,
+      lastIncrementalSyncAtMs:
+          lastIncrementalSyncAtMs ?? this.lastIncrementalSyncAtMs,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (accountKey.present) {
+      map['account_key'] = Variable<String>(accountKey.value);
+    }
+    if (accountEmail.present) {
+      map['account_email'] = Variable<String>(accountEmail.value);
+    }
+    if (remoteLabelId.present) {
+      map['remote_label_id'] = Variable<String>(remoteLabelId.value);
+    }
+    if (historyId.present) {
+      map['history_id'] = Variable<String>(historyId.value);
+    }
+    if (lastFullSyncAtMs.present) {
+      map['last_full_sync_at_ms'] = Variable<int>(lastFullSyncAtMs.value);
+    }
+    if (lastIncrementalSyncAtMs.present) {
+      map['last_incremental_sync_at_ms'] = Variable<int>(
+        lastIncrementalSyncAtMs.value,
+      );
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SyncMetadataRowsCompanion(')
+          ..write('accountKey: $accountKey, ')
+          ..write('accountEmail: $accountEmail, ')
+          ..write('remoteLabelId: $remoteLabelId, ')
+          ..write('historyId: $historyId, ')
+          ..write('lastFullSyncAtMs: $lastFullSyncAtMs, ')
+          ..write('lastIncrementalSyncAtMs: $lastIncrementalSyncAtMs, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -860,11 +1711,18 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $ThreadRowsTable threadRows = $ThreadRowsTable(this);
   late final $MessageRowsTable messageRows = $MessageRowsTable(this);
+  late final $SyncMetadataRowsTable syncMetadataRows = $SyncMetadataRowsTable(
+    this,
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [threadRows, messageRows];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+    threadRows,
+    messageRows,
+    syncMetadataRows,
+  ];
 }
 
 typedef $$ThreadRowsTableCreateCompanionBuilder =
@@ -873,6 +1731,7 @@ typedef $$ThreadRowsTableCreateCompanionBuilder =
       required String subject,
       required int createdAtMs,
       required int updatedAtMs,
+      Value<String?> remoteThreadId,
       Value<int> rowid,
     });
 typedef $$ThreadRowsTableUpdateCompanionBuilder =
@@ -881,6 +1740,7 @@ typedef $$ThreadRowsTableUpdateCompanionBuilder =
       Value<String> subject,
       Value<int> createdAtMs,
       Value<int> updatedAtMs,
+      Value<String?> remoteThreadId,
       Value<int> rowid,
     });
 
@@ -933,6 +1793,11 @@ class $$ThreadRowsTableFilterComposer
 
   ColumnFilters<int> get updatedAtMs => $composableBuilder(
     column: $table.updatedAtMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteThreadId => $composableBuilder(
+    column: $table.remoteThreadId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -990,6 +1855,11 @@ class $$ThreadRowsTableOrderingComposer
     column: $table.updatedAtMs,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get remoteThreadId => $composableBuilder(
+    column: $table.remoteThreadId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ThreadRowsTableAnnotationComposer
@@ -1014,6 +1884,11 @@ class $$ThreadRowsTableAnnotationComposer
 
   GeneratedColumn<int> get updatedAtMs => $composableBuilder(
     column: $table.updatedAtMs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get remoteThreadId => $composableBuilder(
+    column: $table.remoteThreadId,
     builder: (column) => column,
   );
 
@@ -1075,12 +1950,14 @@ class $$ThreadRowsTableTableManager
                 Value<String> subject = const Value.absent(),
                 Value<int> createdAtMs = const Value.absent(),
                 Value<int> updatedAtMs = const Value.absent(),
+                Value<String?> remoteThreadId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ThreadRowsCompanion(
                 id: id,
                 subject: subject,
                 createdAtMs: createdAtMs,
                 updatedAtMs: updatedAtMs,
+                remoteThreadId: remoteThreadId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -1089,12 +1966,14 @@ class $$ThreadRowsTableTableManager
                 required String subject,
                 required int createdAtMs,
                 required int updatedAtMs,
+                Value<String?> remoteThreadId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ThreadRowsCompanion.insert(
                 id: id,
                 subject: subject,
                 createdAtMs: createdAtMs,
                 updatedAtMs: updatedAtMs,
+                remoteThreadId: remoteThreadId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -1162,7 +2041,13 @@ typedef $$MessageRowsTableCreateCompanionBuilder =
       required String body,
       required int createdAtMs,
       Value<String> syncState,
+      Value<String> rfcMessageId,
       Value<String?> remoteMessageId,
+      Value<int> syncAttempts,
+      Value<int?> nextSyncAtMs,
+      Value<String?> lastSyncError,
+      Value<int?> lastSyncAttemptAtMs,
+      Value<int?> lastSyncedAtMs,
       Value<int> rowid,
     });
 typedef $$MessageRowsTableUpdateCompanionBuilder =
@@ -1174,7 +2059,13 @@ typedef $$MessageRowsTableUpdateCompanionBuilder =
       Value<String> body,
       Value<int> createdAtMs,
       Value<String> syncState,
+      Value<String> rfcMessageId,
       Value<String?> remoteMessageId,
+      Value<int> syncAttempts,
+      Value<int?> nextSyncAtMs,
+      Value<String?> lastSyncError,
+      Value<int?> lastSyncAttemptAtMs,
+      Value<int?> lastSyncedAtMs,
       Value<int> rowid,
     });
 
@@ -1239,8 +2130,38 @@ class $$MessageRowsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<String> get rfcMessageId => $composableBuilder(
+    column: $table.rfcMessageId,
+    builder: (column) => ColumnFilters(column),
+  );
+
   ColumnFilters<String> get remoteMessageId => $composableBuilder(
     column: $table.remoteMessageId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get syncAttempts => $composableBuilder(
+    column: $table.syncAttempts,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get nextSyncAtMs => $composableBuilder(
+    column: $table.nextSyncAtMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastSyncError => $composableBuilder(
+    column: $table.lastSyncError,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastSyncAttemptAtMs => $composableBuilder(
+    column: $table.lastSyncAttemptAtMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastSyncedAtMs => $composableBuilder(
+    column: $table.lastSyncedAtMs,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -1307,8 +2228,38 @@ class $$MessageRowsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get rfcMessageId => $composableBuilder(
+    column: $table.rfcMessageId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get remoteMessageId => $composableBuilder(
     column: $table.remoteMessageId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get syncAttempts => $composableBuilder(
+    column: $table.syncAttempts,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get nextSyncAtMs => $composableBuilder(
+    column: $table.nextSyncAtMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastSyncError => $composableBuilder(
+    column: $table.lastSyncError,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastSyncAttemptAtMs => $composableBuilder(
+    column: $table.lastSyncAttemptAtMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastSyncedAtMs => $composableBuilder(
+    column: $table.lastSyncedAtMs,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -1367,8 +2318,38 @@ class $$MessageRowsTableAnnotationComposer
   GeneratedColumn<String> get syncState =>
       $composableBuilder(column: $table.syncState, builder: (column) => column);
 
+  GeneratedColumn<String> get rfcMessageId => $composableBuilder(
+    column: $table.rfcMessageId,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<String> get remoteMessageId => $composableBuilder(
     column: $table.remoteMessageId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get syncAttempts => $composableBuilder(
+    column: $table.syncAttempts,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get nextSyncAtMs => $composableBuilder(
+    column: $table.nextSyncAtMs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get lastSyncError => $composableBuilder(
+    column: $table.lastSyncError,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get lastSyncAttemptAtMs => $composableBuilder(
+    column: $table.lastSyncAttemptAtMs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get lastSyncedAtMs => $composableBuilder(
+    column: $table.lastSyncedAtMs,
     builder: (column) => column,
   );
 
@@ -1431,7 +2412,13 @@ class $$MessageRowsTableTableManager
                 Value<String> body = const Value.absent(),
                 Value<int> createdAtMs = const Value.absent(),
                 Value<String> syncState = const Value.absent(),
+                Value<String> rfcMessageId = const Value.absent(),
                 Value<String?> remoteMessageId = const Value.absent(),
+                Value<int> syncAttempts = const Value.absent(),
+                Value<int?> nextSyncAtMs = const Value.absent(),
+                Value<String?> lastSyncError = const Value.absent(),
+                Value<int?> lastSyncAttemptAtMs = const Value.absent(),
+                Value<int?> lastSyncedAtMs = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MessageRowsCompanion(
                 id: id,
@@ -1441,7 +2428,13 @@ class $$MessageRowsTableTableManager
                 body: body,
                 createdAtMs: createdAtMs,
                 syncState: syncState,
+                rfcMessageId: rfcMessageId,
                 remoteMessageId: remoteMessageId,
+                syncAttempts: syncAttempts,
+                nextSyncAtMs: nextSyncAtMs,
+                lastSyncError: lastSyncError,
+                lastSyncAttemptAtMs: lastSyncAttemptAtMs,
+                lastSyncedAtMs: lastSyncedAtMs,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -1453,7 +2446,13 @@ class $$MessageRowsTableTableManager
                 required String body,
                 required int createdAtMs,
                 Value<String> syncState = const Value.absent(),
+                Value<String> rfcMessageId = const Value.absent(),
                 Value<String?> remoteMessageId = const Value.absent(),
+                Value<int> syncAttempts = const Value.absent(),
+                Value<int?> nextSyncAtMs = const Value.absent(),
+                Value<String?> lastSyncError = const Value.absent(),
+                Value<int?> lastSyncAttemptAtMs = const Value.absent(),
+                Value<int?> lastSyncedAtMs = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MessageRowsCompanion.insert(
                 id: id,
@@ -1463,7 +2462,13 @@ class $$MessageRowsTableTableManager
                 body: body,
                 createdAtMs: createdAtMs,
                 syncState: syncState,
+                rfcMessageId: rfcMessageId,
                 remoteMessageId: remoteMessageId,
+                syncAttempts: syncAttempts,
+                nextSyncAtMs: nextSyncAtMs,
+                lastSyncError: lastSyncError,
+                lastSyncAttemptAtMs: lastSyncAttemptAtMs,
+                lastSyncedAtMs: lastSyncedAtMs,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -1533,6 +2538,241 @@ typedef $$MessageRowsTableProcessedTableManager =
       MessageRow,
       PrefetchHooks Function({bool threadId})
     >;
+typedef $$SyncMetadataRowsTableCreateCompanionBuilder =
+    SyncMetadataRowsCompanion Function({
+      required String accountKey,
+      Value<String?> accountEmail,
+      Value<String?> remoteLabelId,
+      Value<String?> historyId,
+      Value<int?> lastFullSyncAtMs,
+      Value<int?> lastIncrementalSyncAtMs,
+      Value<int> rowid,
+    });
+typedef $$SyncMetadataRowsTableUpdateCompanionBuilder =
+    SyncMetadataRowsCompanion Function({
+      Value<String> accountKey,
+      Value<String?> accountEmail,
+      Value<String?> remoteLabelId,
+      Value<String?> historyId,
+      Value<int?> lastFullSyncAtMs,
+      Value<int?> lastIncrementalSyncAtMs,
+      Value<int> rowid,
+    });
+
+class $$SyncMetadataRowsTableFilterComposer
+    extends Composer<_$AppDatabase, $SyncMetadataRowsTable> {
+  $$SyncMetadataRowsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get accountKey => $composableBuilder(
+    column: $table.accountKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get accountEmail => $composableBuilder(
+    column: $table.accountEmail,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get remoteLabelId => $composableBuilder(
+    column: $table.remoteLabelId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get historyId => $composableBuilder(
+    column: $table.historyId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastFullSyncAtMs => $composableBuilder(
+    column: $table.lastFullSyncAtMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastIncrementalSyncAtMs => $composableBuilder(
+    column: $table.lastIncrementalSyncAtMs,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SyncMetadataRowsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SyncMetadataRowsTable> {
+  $$SyncMetadataRowsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get accountKey => $composableBuilder(
+    column: $table.accountKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get accountEmail => $composableBuilder(
+    column: $table.accountEmail,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get remoteLabelId => $composableBuilder(
+    column: $table.remoteLabelId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get historyId => $composableBuilder(
+    column: $table.historyId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastFullSyncAtMs => $composableBuilder(
+    column: $table.lastFullSyncAtMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastIncrementalSyncAtMs => $composableBuilder(
+    column: $table.lastIncrementalSyncAtMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SyncMetadataRowsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SyncMetadataRowsTable> {
+  $$SyncMetadataRowsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get accountKey => $composableBuilder(
+    column: $table.accountKey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get accountEmail => $composableBuilder(
+    column: $table.accountEmail,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get remoteLabelId => $composableBuilder(
+    column: $table.remoteLabelId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get historyId =>
+      $composableBuilder(column: $table.historyId, builder: (column) => column);
+
+  GeneratedColumn<int> get lastFullSyncAtMs => $composableBuilder(
+    column: $table.lastFullSyncAtMs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get lastIncrementalSyncAtMs => $composableBuilder(
+    column: $table.lastIncrementalSyncAtMs,
+    builder: (column) => column,
+  );
+}
+
+class $$SyncMetadataRowsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SyncMetadataRowsTable,
+          SyncMetadataRow,
+          $$SyncMetadataRowsTableFilterComposer,
+          $$SyncMetadataRowsTableOrderingComposer,
+          $$SyncMetadataRowsTableAnnotationComposer,
+          $$SyncMetadataRowsTableCreateCompanionBuilder,
+          $$SyncMetadataRowsTableUpdateCompanionBuilder,
+          (
+            SyncMetadataRow,
+            BaseReferences<
+              _$AppDatabase,
+              $SyncMetadataRowsTable,
+              SyncMetadataRow
+            >,
+          ),
+          SyncMetadataRow,
+          PrefetchHooks Function()
+        > {
+  $$SyncMetadataRowsTableTableManager(
+    _$AppDatabase db,
+    $SyncMetadataRowsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SyncMetadataRowsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SyncMetadataRowsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SyncMetadataRowsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> accountKey = const Value.absent(),
+                Value<String?> accountEmail = const Value.absent(),
+                Value<String?> remoteLabelId = const Value.absent(),
+                Value<String?> historyId = const Value.absent(),
+                Value<int?> lastFullSyncAtMs = const Value.absent(),
+                Value<int?> lastIncrementalSyncAtMs = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SyncMetadataRowsCompanion(
+                accountKey: accountKey,
+                accountEmail: accountEmail,
+                remoteLabelId: remoteLabelId,
+                historyId: historyId,
+                lastFullSyncAtMs: lastFullSyncAtMs,
+                lastIncrementalSyncAtMs: lastIncrementalSyncAtMs,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String accountKey,
+                Value<String?> accountEmail = const Value.absent(),
+                Value<String?> remoteLabelId = const Value.absent(),
+                Value<String?> historyId = const Value.absent(),
+                Value<int?> lastFullSyncAtMs = const Value.absent(),
+                Value<int?> lastIncrementalSyncAtMs = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SyncMetadataRowsCompanion.insert(
+                accountKey: accountKey,
+                accountEmail: accountEmail,
+                remoteLabelId: remoteLabelId,
+                historyId: historyId,
+                lastFullSyncAtMs: lastFullSyncAtMs,
+                lastIncrementalSyncAtMs: lastIncrementalSyncAtMs,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SyncMetadataRowsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SyncMetadataRowsTable,
+      SyncMetadataRow,
+      $$SyncMetadataRowsTableFilterComposer,
+      $$SyncMetadataRowsTableOrderingComposer,
+      $$SyncMetadataRowsTableAnnotationComposer,
+      $$SyncMetadataRowsTableCreateCompanionBuilder,
+      $$SyncMetadataRowsTableUpdateCompanionBuilder,
+      (
+        SyncMetadataRow,
+        BaseReferences<_$AppDatabase, $SyncMetadataRowsTable, SyncMetadataRow>,
+      ),
+      SyncMetadataRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -1541,4 +2781,6 @@ class $AppDatabaseManager {
       $$ThreadRowsTableTableManager(_db, _db.threadRows);
   $$MessageRowsTableTableManager get messageRows =>
       $$MessageRowsTableTableManager(_db, _db.messageRows);
+  $$SyncMetadataRowsTableTableManager get syncMetadataRows =>
+      $$SyncMetadataRowsTableTableManager(_db, _db.syncMetadataRows);
 }

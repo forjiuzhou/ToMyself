@@ -8,6 +8,7 @@ class ThreadRows extends Table {
   TextColumn get subject => text()();
   IntColumn get createdAtMs => integer()();
   IntColumn get updatedAtMs => integer()();
+  TextColumn get remoteThreadId => text().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -21,13 +22,31 @@ class MessageRows extends Table {
   TextColumn get body => text()();
   IntColumn get createdAtMs => integer()();
   TextColumn get syncState => text().withDefault(const Constant('localOnly'))();
+  TextColumn get rfcMessageId => text().withDefault(const Constant(''))();
   TextColumn get remoteMessageId => text().nullable()();
+  IntColumn get syncAttempts => integer().withDefault(const Constant(0))();
+  IntColumn get nextSyncAtMs => integer().nullable()();
+  TextColumn get lastSyncError => text().nullable()();
+  IntColumn get lastSyncAttemptAtMs => integer().nullable()();
+  IntColumn get lastSyncedAtMs => integer().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
 }
 
-@DriftDatabase(tables: [ThreadRows, MessageRows])
+class SyncMetadataRows extends Table {
+  TextColumn get accountKey => text()();
+  TextColumn get accountEmail => text().nullable()();
+  TextColumn get remoteLabelId => text().nullable()();
+  TextColumn get historyId => text().nullable()();
+  IntColumn get lastFullSyncAtMs => integer().nullable()();
+  IntColumn get lastIncrementalSyncAtMs => integer().nullable()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {accountKey};
+}
+
+@DriftDatabase(tables: [ThreadRows, MessageRows, SyncMetadataRows])
 final class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
@@ -43,7 +62,7 @@ final class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -70,6 +89,23 @@ final class AppDatabase extends _$AppDatabase {
           DELETE FROM message_fts WHERE message_id = old.id;
         END
       ''');
+    },
+    onUpgrade: (migrator, from, to) async {
+      if (from < 2) {
+        await migrator.addColumn(threadRows, threadRows.remoteThreadId);
+        await migrator.addColumn(messageRows, messageRows.rfcMessageId);
+        await migrator.addColumn(messageRows, messageRows.syncAttempts);
+        await migrator.addColumn(messageRows, messageRows.nextSyncAtMs);
+        await migrator.addColumn(messageRows, messageRows.lastSyncError);
+        await migrator.addColumn(messageRows, messageRows.lastSyncAttemptAtMs);
+        await migrator.addColumn(messageRows, messageRows.lastSyncedAtMs);
+        await migrator.createTable(syncMetadataRows);
+        await customStatement('''
+          UPDATE message_rows
+          SET rfc_message_id = '<' || id || '@app.tomyself>'
+          WHERE rfc_message_id = ''
+        ''');
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');

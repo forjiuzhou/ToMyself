@@ -1,14 +1,21 @@
-import '../../domain/models.dart';
+import '../../domain/mail_sync.dart';
 
-class RemoteMailReceipt {
-  const RemoteMailReceipt({required this.messageId, required this.threadId});
+enum MailFailureKind { transient, ambiguous, authorization, permanent }
 
-  final String messageId;
-  final String threadId;
+class MailGatewayException implements Exception {
+  const MailGatewayException(this.message, {required this.kind});
+
+  final String message;
+  final MailFailureKind kind;
+
+  @override
+  String toString() => 'MailGatewayException($kind, $message)';
 }
 
 abstract interface class MailGateway {
-  Future<RemoteMailReceipt> send(LetterMessage message);
+  Future<bool> isConnected();
 
-  Stream<List<LetterMessage>> changesAfter(String? cursor);
+  Future<RemoteMailIdentity?> findByRfcMessageId(String rfcMessageId);
+
+  Future<RemoteMailIdentity> send(OutgoingMail message);
 }
