@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../../application/mail_sync_coordinator.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/letter_repository.dart';
 import '../../domain/models.dart';
@@ -11,10 +14,12 @@ class ThreadScreen extends StatefulWidget {
     super.key,
     required this.repository,
     required this.threadId,
+    this.syncCoordinator,
   });
 
   final LetterRepository repository;
   final String threadId;
+  final MailSyncCoordinator? syncCoordinator;
 
   @override
   State<ThreadScreen> createState() => _ThreadScreenState();
@@ -49,6 +54,10 @@ class _ThreadScreenState extends State<ThreadScreen> {
         parentMessageId: parent.id,
         body: body,
       );
+      final syncCoordinator = widget.syncCoordinator;
+      if (syncCoordinator != null) {
+        unawaited(syncCoordinator.pushPending());
+      }
       _replyController.clear();
       _replyFocus.unfocus();
       setState(() => _replyingTo = null);

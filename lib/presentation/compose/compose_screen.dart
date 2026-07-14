@@ -1,13 +1,21 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../../application/mail_sync_coordinator.dart';
 import '../../core/theme/app_theme.dart';
 import '../../domain/letter_repository.dart';
 import '../widgets/constrained_page.dart';
 
 class ComposeScreen extends StatefulWidget {
-  const ComposeScreen({super.key, required this.repository});
+  const ComposeScreen({
+    super.key,
+    required this.repository,
+    this.syncCoordinator,
+  });
 
   final LetterRepository repository;
+  final MailSyncCoordinator? syncCoordinator;
 
   @override
   State<ComposeScreen> createState() => _ComposeScreenState();
@@ -43,6 +51,10 @@ class _ComposeScreenState extends State<ComposeScreen> {
         subject: _subjectController.text,
         body: _bodyController.text,
       );
+      final syncCoordinator = widget.syncCoordinator;
+      if (syncCoordinator != null) {
+        unawaited(syncCoordinator.pushPending());
+      }
       if (mounted) Navigator.of(context).pop(threadId);
     } finally {
       if (mounted) setState(() => _sending = false);

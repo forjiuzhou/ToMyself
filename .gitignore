@@ -25,3 +25,4 @@ android/local.properties
 .env
 GoogleService-Info.plist
 google-services.json
+ios/Flutter/GoogleSignIn.xcconfig

@@ -2,32 +2,67 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../application/mail_sync_coordinator.dart';
 import '../../core/theme/app_theme.dart';
+import '../../data/remote/google_gmail_session.dart';
 import '../../domain/letter_repository.dart';
 import '../../domain/models.dart';
 import '../compose/compose_screen.dart';
 import '../search/search_screen.dart';
+import '../settings/storage_screen.dart';
 import '../thread/thread_screen.dart';
 import '../widgets/constrained_page.dart';
 import '../widgets/thread_list_item.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.repository});
+  const HomeScreen({
+    super.key,
+    required this.repository,
+    this.gmailSession,
+    this.syncCoordinator,
+  });
 
   final LetterRepository repository;
+  final GoogleGmailSession? gmailSession;
+  final MailSyncCoordinator? syncCoordinator;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int _selectedIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      final syncCoordinator = widget.syncCoordinator;
+      if (syncCoordinator != null) {
+        unawaited(syncCoordinator.pushPending());
+      }
+    }
+  }
 
   Future<void> _writeLetter() async {
     final threadId = await Navigator.of(context).push<String>(
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (_) => ComposeScreen(repository: widget.repository),
+        builder: (_) => ComposeScreen(
+          repository: widget.repository,
+          syncCoordinator: widget.syncCoordinator,
+        ),
       ),
     );
     if (!mounted || threadId == null) return;
@@ -37,8 +72,11 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _openThread(String threadId) {
     return Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) =>
-            ThreadScreen(repository: widget.repository, threadId: threadId),
+        builder: (_) => ThreadScreen(
+          repository: widget.repository,
+          threadId: threadId,
+          syncCoordinator: widget.syncCoordinator,
+        ),
       ),
     );
   }
@@ -58,23 +96,34 @@ class _HomeScreenState extends State<HomeScreen> {
             repository: widget.repository,
             onOpenThread: _openThread,
           ),
+          if (widget.gmailSession != null && widget.syncCoordinator != null)
+            StorageScreen(
+              session: widget.gmailSession!,
+              syncCoordinator: widget.syncCoordinator!,
+            ),
         ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
         onDestinationSelected: (index) =>
             setState(() => _selectedIndex = index),
-        destinations: const [
-          NavigationDestination(
+        destinations: [
+          const NavigationDestination(
             icon: Icon(Icons.mail_outline),
             selectedIcon: Icon(Icons.mail),
             label: '信件',
           ),
-          NavigationDestination(
+          const NavigationDestination(
             icon: Icon(Icons.search),
             selectedIcon: Icon(Icons.manage_search),
             label: '搜索',
           ),
+          if (widget.gmailSession != null && widget.syncCoordinator != null)
+            const NavigationDestination(
+              icon: Icon(Icons.cloud_outlined),
+              selectedIcon: Icon(Icons.cloud),
+              label: '云端',
+            ),
         ],
       ),
       floatingActionButton: _selectedIndex == 0

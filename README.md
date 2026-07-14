@@ -1,8 +1,8 @@
 # ToMyself
 
 ToMyself is a private writing app built around letters, replies, and durable
-threads. The product UI is Flutter; messages are stored locally in SQLite and
-the remote mail boundary is ready for a future Gmail implementation.
+threads. The product UI is Flutter; messages are written to local SQLite first
+and an outbox can archive them to the writer's own Gmail account.
 
 ## Current Vertical Slice
 
@@ -11,11 +11,14 @@ the remote mail boundary is ready for a future Gmail implementation.
 - Preserve the exact parent message relationship for every reply.
 - Persist threads and messages in SQLite.
 - Search subjects and bodies through FTS5 with a reliable substring fallback.
+- Queue local messages, retry uncertain sends, and reconcile by RFC Message-ID.
+- Generate Gmail-compatible MIME replies with stable ToMyself headers.
+- Connect Google Sign-In and send through Gmail API once OAuth is configured.
 - Run the same product code on iOS, Android, and Web.
 
-Gmail authentication and synchronization are intentionally not connected yet.
-`MailGateway` is the boundary for that work; local writing does not depend on
-remote credentials.
+The Gmail push adapter is implemented. Gmail pull/restore is tracked in
+[`docs/gmail-sync-plan.md`](docs/gmail-sync-plan.md). Local writing never
+depends on remote credentials or a live network connection.
 
 ## Structure
 
@@ -30,6 +33,29 @@ lib/
 
 The original message rows are append-only in product behavior. A reply creates
 a new row and records `parentMessageId`; it never edits the earlier message.
+
+## Gmail Setup for iOS
+
+1. Create a Google Cloud project and enable **Gmail API**.
+2. Configure the OAuth consent screen and add the Gmail account as a test user.
+3. Create an **iOS OAuth client** with bundle ID
+   `app.tomyself.tomyself`.
+4. Download its `GoogleService-Info.plist`, then copy `CLIENT_ID` and
+   `REVERSED_CLIENT_ID` into a local config:
+
+```bash
+cp ios/Flutter/GoogleSignIn.xcconfig.example \
+  ios/Flutter/GoogleSignIn.xcconfig
+```
+
+```xcconfig
+GOOGLE_IOS_CLIENT_ID = 123456789-example.apps.googleusercontent.com
+GOOGLE_IOS_REVERSED_CLIENT_ID = com.googleusercontent.apps.123456789-example
+```
+
+`ios/Flutter/GoogleSignIn.xcconfig`, `GoogleService-Info.plist`, and Android's
+`google-services.json` are ignored by Git. Rebuild the app after changing the
+OAuth configuration.
 
 ## Development
 
@@ -55,7 +81,9 @@ for browser previews. Native iOS and Android builds use device SQLite.
 
 ## Platform Setup
 
-- iOS requires a complete Xcode installation and CocoaPods.
+- iOS requires a complete Xcode installation. Flutter plugins use Swift
+  Package Manager in this project.
 - Android requires Android Studio or an Android SDK configured for Flutter.
-- Gmail will require a Google Cloud OAuth client and verified Gmail scopes when
-  the app moves beyond personal/TestFlight use.
+- Gmail uses the restricted `gmail.modify` scope. Personal test users can run
+  before public OAuth verification; broader distribution will require Google's
+  verification process.

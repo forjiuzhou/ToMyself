@@ -65,8 +65,9 @@ label ID, history cursor, and last successful sync times.
    `rfc822msgid:<LOCAL_MESSAGE_UUID@app.tomyself>`.
 5. If found, record the returned Gmail IDs instead of sending again.
 6. Otherwise send the MIME message and persist the receipt.
-7. Apply the `ToMyself` Gmail label. A label failure does not revoke the
-   already-safe state; it is repaired by a later sync.
+7. Apply the `ToMyself` Gmail label. If its result is uncertain, keep the local
+   message pending until reconciliation finds the message and confirms the
+   label without sending a duplicate.
 
 Automatic retry delays are 5 seconds, 30 seconds, 2 minutes, 10 minutes, then
 1 hour. Authentication errors wait for user action. Permanent request errors
