@@ -9,6 +9,10 @@ and an outbox can archive them to the writer's own Gmail account.
 - Write a new letter. Sending it creates a thread.
 - Open a thread and reply to its latest or any older message.
 - Preserve the exact parent message relationship for every reply.
+- Read each thread as a flat timeline without duplicated quoted messages.
+- Follow one ancestry path in a focused view and continue writing with its
+  context visible.
+- Save separate local drafts for different reply targets.
 - Persist threads and messages in SQLite.
 - Search subjects and bodies through FTS5 with a reliable substring fallback.
 - Queue local messages, retry uncertain sends, and reconcile by RFC Message-ID.

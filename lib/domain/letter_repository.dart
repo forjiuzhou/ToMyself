@@ -7,10 +7,26 @@ abstract interface class LetterRepository {
 
   Future<String> write({required String subject, required String body});
 
-  Future<void> reply({
+  Future<String> reply({
     required String threadId,
     required String parentMessageId,
     required String body,
+  });
+
+  Future<String?> loadDraft({
+    required String threadId,
+    required String parentMessageId,
+  });
+
+  Future<void> saveDraft({
+    required String threadId,
+    required String parentMessageId,
+    required String body,
+  });
+
+  Future<void> deleteDraft({
+    required String threadId,
+    required String parentMessageId,
   });
 
   Future<List<MessageSearchResult>> search(String query);

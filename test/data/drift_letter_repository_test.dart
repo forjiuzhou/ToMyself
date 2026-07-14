@@ -46,6 +46,43 @@ void main() {
     expect(thread.messages.last.parentMessageId, root.id);
   });
 
+  test('drafts stay attached to their reply targets', () async {
+    final threadId = await repository.write(subject: '职业', body: '最初的想法');
+    final root =
+        (await repository.watchThread(threadId).first)!.messages.single;
+    final replyId = await repository.reply(
+      threadId: threadId,
+      parentMessageId: root.id,
+      body: '后来有了新的判断',
+    );
+
+    await repository.saveDraft(
+      threadId: threadId,
+      parentMessageId: root.id,
+      body: '从最初的想法继续',
+    );
+    await repository.saveDraft(
+      threadId: threadId,
+      parentMessageId: replyId,
+      body: '从新判断继续',
+    );
+
+    expect(
+      await repository.loadDraft(threadId: threadId, parentMessageId: root.id),
+      '从最初的想法继续',
+    );
+    expect(
+      await repository.loadDraft(threadId: threadId, parentMessageId: replyId),
+      '从新判断继续',
+    );
+
+    await repository.deleteDraft(threadId: threadId, parentMessageId: root.id);
+    expect(
+      await repository.loadDraft(threadId: threadId, parentMessageId: root.id),
+      isNull,
+    );
+  });
+
   test('full text search finds message body and subject', () async {
     await repository.write(
       subject: 'Bitcoin 的长期判断',

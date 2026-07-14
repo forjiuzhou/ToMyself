@@ -165,7 +165,7 @@ final class DriftLetterRepository implements LetterRepository, MailSyncStore {
   }
 
   @override
-  Future<void> reply({
+  Future<String> reply({
     required String threadId,
     required String parentMessageId,
     required String body,
@@ -205,6 +205,58 @@ final class DriftLetterRepository implements LetterRepository, MailSyncStore {
             ..where((row) => row.id.equals(threadId)))
           .write(ThreadRowsCompanion(updatedAtMs: Value(now)));
     });
+
+    return messageId;
+  }
+
+  @override
+  Future<String?> loadDraft({
+    required String threadId,
+    required String parentMessageId,
+  }) async {
+    final draft =
+        await (_database.select(_database.draftRows)..where(
+              (row) =>
+                  row.threadId.equals(threadId) &
+                  row.parentMessageId.equals(parentMessageId),
+            ))
+            .getSingleOrNull();
+    return draft?.body;
+  }
+
+  @override
+  Future<void> saveDraft({
+    required String threadId,
+    required String parentMessageId,
+    required String body,
+  }) async {
+    if (body.isEmpty) {
+      await deleteDraft(threadId: threadId, parentMessageId: parentMessageId);
+      return;
+    }
+    await _database
+        .into(_database.draftRows)
+        .insertOnConflictUpdate(
+          DraftRowsCompanion.insert(
+            threadId: threadId,
+            parentMessageId: parentMessageId,
+            body: body,
+            updatedAtMs: DateTime.now().millisecondsSinceEpoch,
+          ),
+        );
+  }
+
+  @override
+  Future<void> deleteDraft({
+    required String threadId,
+    required String parentMessageId,
+  }) async {
+    await (_database.delete(_database.draftRows)..where(
+          (row) =>
+              row.threadId.equals(threadId) &
+              row.parentMessageId.equals(parentMessageId),
+        ))
+        .go();
   }
 
   @override

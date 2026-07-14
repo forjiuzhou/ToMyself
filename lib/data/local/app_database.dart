@@ -46,7 +46,17 @@ class SyncMetadataRows extends Table {
   Set<Column<Object>> get primaryKey => {accountKey};
 }
 
-@DriftDatabase(tables: [ThreadRows, MessageRows, SyncMetadataRows])
+class DraftRows extends Table {
+  TextColumn get threadId => text().references(ThreadRows, #id)();
+  TextColumn get parentMessageId => text().references(MessageRows, #id)();
+  TextColumn get body => text()();
+  IntColumn get updatedAtMs => integer()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {threadId, parentMessageId};
+}
+
+@DriftDatabase(tables: [ThreadRows, MessageRows, SyncMetadataRows, DraftRows])
 final class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
@@ -62,7 +72,7 @@ final class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -105,6 +115,9 @@ final class AppDatabase extends _$AppDatabase {
           SET rfc_message_id = '<' || id || '@app.tomyself>'
           WHERE rfc_message_id = ''
         ''');
+      }
+      if (from < 3) {
+        await migrator.createTable(draftRows);
       }
     },
     beforeOpen: (details) async {
