@@ -229,10 +229,7 @@ class _MessageBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(left: BorderSide(color: AppColors.primary, width: 3)),
-      ),
+      decoration: const BoxDecoration(color: AppColors.surface),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 16, 10, 18),
         child: Column(

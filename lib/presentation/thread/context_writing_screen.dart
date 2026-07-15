@@ -366,20 +366,31 @@ class _ContextList extends StatelessWidget {
         Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
-            child: Column(
-              children: [
-                for (var index = 0; index < path.length; index++) ...[
-                  _ContextMessage(
-                    message: path[index],
-                    isCurrent: path[index].id == currentParentId,
-                    expanded: expandedMessages.contains(path[index].id),
-                    onToggle: () => onToggleMessage(path[index].id),
-                    onContinueFromHere: () => onSwitchParent(path[index].id),
-                  ),
-                  if (index != path.length - 1)
-                    const Divider(height: 28, indent: 8, endIndent: 8),
-                ],
-              ],
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                border: Border(
+                  left: BorderSide(color: AppColors.primary, width: 2),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.only(left: 14),
+                child: Column(
+                  children: [
+                    for (var index = 0; index < path.length; index++) ...[
+                      _ContextMessage(
+                        message: path[index],
+                        isCurrent: path[index].id == currentParentId,
+                        expanded: expandedMessages.contains(path[index].id),
+                        onToggle: () => onToggleMessage(path[index].id),
+                        onContinueFromHere: () =>
+                            onSwitchParent(path[index].id),
+                      ),
+                      if (index != path.length - 1)
+                        const Divider(height: 28, endIndent: 8),
+                    ],
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -405,55 +416,46 @@ class _ContextMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: isCurrent
-            ? const Border(left: BorderSide(color: AppColors.primary, width: 2))
-            : null,
-      ),
-      child: Padding(
-        padding: EdgeInsets.only(left: isCurrent ? 12 : 0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    formatMessageDate(message.createdAt),
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                      color: AppColors.mutedInk,
-                    ),
-                  ),
+            Expanded(
+              child: Text(
+                formatMessageDate(message.createdAt),
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: isCurrent ? AppColors.primary : AppColors.mutedInk,
+                  fontWeight: isCurrent ? FontWeight.w600 : null,
                 ),
-                MessageSyncStatus(message: message),
-                if (!isCurrent && !message.isDeleted)
-                  IconButton(
-                    onPressed: onContinueFromHere,
-                    tooltip: '从这里续写',
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.edit_outlined, size: 19),
-                  ),
-              ],
+              ),
             ),
-            const SizedBox(height: 8),
-            if (message.isDeleted)
-              Text(
-                '已删除的记录',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppColors.mutedInk,
-                  fontStyle: FontStyle.italic,
-                ),
-              )
-            else
-              _CollapsibleBody(
-                body: message.body,
-                expanded: expanded,
-                onToggle: onToggle,
+            MessageSyncStatus(message: message),
+            if (!isCurrent && !message.isDeleted)
+              IconButton(
+                onPressed: onContinueFromHere,
+                tooltip: '从这里续写',
+                visualDensity: VisualDensity.compact,
+                icon: const Icon(Icons.edit_outlined, size: 19),
               ),
           ],
         ),
-      ),
+        const SizedBox(height: 8),
+        if (message.isDeleted)
+          Text(
+            '已删除的记录',
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: AppColors.mutedInk,
+              fontStyle: FontStyle.italic,
+            ),
+          )
+        else
+          _CollapsibleBody(
+            body: message.body,
+            expanded: expanded,
+            onToggle: onToggle,
+          ),
+      ],
     );
   }
 }
