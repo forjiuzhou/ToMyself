@@ -5,16 +5,21 @@ import '../../application/mail_sync_coordinator.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/remote/google_gmail_session.dart';
 import '../../domain/file_archive.dart';
+import '../../domain/letter_repository.dart';
+import '../../domain/models.dart';
 import '../widgets/constrained_page.dart';
+import 'recently_deleted_screen.dart';
 
 class StorageScreen extends StatefulWidget {
   const StorageScreen({
     super.key,
+    required this.repository,
     required this.session,
     required this.syncCoordinator,
     this.fileArchiveCoordinator,
   });
 
+  final LetterRepository repository;
   final GoogleGmailSession session;
   final MailSyncCoordinator syncCoordinator;
   final FileArchiveCoordinator? fileArchiveCoordinator;
@@ -36,9 +41,7 @@ class _StorageScreenState extends State<StorageScreen> {
     await widget.session.connect();
     if (widget.session.value.isConnected) {
       final result = await widget.syncCoordinator.pushPending();
-      _notice = result.syncedCount == 0
-          ? '已经是最新状态'
-          : '已存入 ${result.syncedCount} 封信';
+      _notice = _syncNotice(result);
     }
     if (mounted) setState(() => _working = false);
   }
@@ -53,11 +56,15 @@ class _StorageScreenState extends State<StorageScreen> {
     if (mounted) {
       setState(() {
         _working = false;
-        _notice = result.syncedCount == 0
-            ? '已经是最新状态'
-            : '已存入 ${result.syncedCount} 封信';
+        _notice = _syncNotice(result);
       });
     }
+  }
+
+  static String _syncNotice(MailSyncResult result) {
+    if (result.syncedCount > 0) return '已存入 ${result.syncedCount} 封信';
+    if (result.mutatedCount > 0) return '已同步 ${result.mutatedCount} 项更改';
+    return '已经是最新状态';
   }
 
   Future<void> _signOut() async {
@@ -125,6 +132,39 @@ class _StorageScreenState extends State<StorageScreen> {
                       onSync: _sync,
                       onSignOut: _signOut,
                     ),
+                  ),
+                ),
+              ),
+              const SliverToBoxAdapter(child: SizedBox(height: 18)),
+              SliverToBoxAdapter(
+                child: ConstrainedPage(
+                  child: StreamBuilder<List<DeletedThreadSummary>>(
+                    stream: widget.repository.watchDeletedThreads(),
+                    builder: (context, snapshot) {
+                      final count =
+                          snapshot.data?.fold<int>(
+                            0,
+                            (total, item) => total + item.messageCount,
+                          ) ??
+                          0;
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.delete_outline),
+                        title: const Text('最近删除'),
+                        subtitle: count == 0 ? null : Text('$count 封信'),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => Navigator.of(context).push<void>(
+                          MaterialPageRoute(
+                            builder: (_) => RecentlyDeletedScreen(
+                              repository: widget.repository,
+                              syncCoordinator: widget.syncCoordinator,
+                              fileArchiveCoordinator:
+                                  widget.fileArchiveCoordinator,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
               ),
@@ -275,7 +315,7 @@ class _FileArchiveStatus extends StatelessWidget {
           when location == FileArchiveLocation.iCloudDrive =>
         (
           '已保存到 iCloud Drive',
-          state.displayPath ?? 'iCloud Drive/ToMyself/Letters',
+          state.displayPath ?? 'iCloud Drive/ToMyself',
           Icons.cloud_done_outlined,
           AppColors.primary,
         ),
@@ -283,19 +323,19 @@ class _FileArchiveStatus extends StatelessWidget {
           when location == FileArchiveLocation.selectedFolder =>
         (
           '已保存到所选文件夹',
-          state.displayPath ?? '文件/ToMyself/Letters',
+          state.displayPath ?? '文件/ToMyself',
           Icons.folder_shared_outlined,
           AppColors.primary,
         ),
       FileArchiveStatus.archived => (
         '已保存到这台 iPhone',
-        state.displayPath ?? '我的 iPhone/ToMyself/Letters',
+        state.displayPath ?? '我的 iPhone/ToMyself',
         Icons.folder_outlined,
         AppColors.warm,
       ),
       FileArchiveStatus.syncing => (
         '正在整理文件',
-        state.displayPath ?? 'ToMyself/Letters',
+        state.displayPath ?? 'ToMyself',
         Icons.cloud_sync_outlined,
         AppColors.primary,
       ),
@@ -313,7 +353,7 @@ class _FileArchiveStatus extends StatelessWidget {
       ),
       FileArchiveStatus.idle => (
         '正在准备文件归档',
-        'ToMyself/Letters',
+        'ToMyself',
         Icons.folder_outlined,
         AppColors.mutedInk,
       ),

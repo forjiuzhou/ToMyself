@@ -545,6 +545,62 @@ class $MessageRowsTable extends MessageRows
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _deletedAtMsMeta = const VerificationMeta(
+    'deletedAtMs',
+  );
+  @override
+  late final GeneratedColumn<int> deletedAtMs = GeneratedColumn<int>(
+    'deleted_at_ms',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _mailMutationStateMeta = const VerificationMeta(
+    'mailMutationState',
+  );
+  @override
+  late final GeneratedColumn<String> mailMutationState =
+      GeneratedColumn<String>(
+        'mail_mutation_state',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant('none'),
+      );
+  static const VerificationMeta _mailMutationAttemptsMeta =
+      const VerificationMeta('mailMutationAttempts');
+  @override
+  late final GeneratedColumn<int> mailMutationAttempts = GeneratedColumn<int>(
+    'mail_mutation_attempts',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _nextMailMutationAtMsMeta =
+      const VerificationMeta('nextMailMutationAtMs');
+  @override
+  late final GeneratedColumn<int> nextMailMutationAtMs = GeneratedColumn<int>(
+    'next_mail_mutation_at_ms',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastMailMutationErrorMeta =
+      const VerificationMeta('lastMailMutationError');
+  @override
+  late final GeneratedColumn<String> lastMailMutationError =
+      GeneratedColumn<String>(
+        'last_mail_mutation_error',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -561,6 +617,11 @@ class $MessageRowsTable extends MessageRows
     lastSyncError,
     lastSyncAttemptAtMs,
     lastSyncedAtMs,
+    deletedAtMs,
+    mailMutationState,
+    mailMutationAttempts,
+    nextMailMutationAtMs,
+    lastMailMutationError,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -692,6 +753,51 @@ class $MessageRowsTable extends MessageRows
         ),
       );
     }
+    if (data.containsKey('deleted_at_ms')) {
+      context.handle(
+        _deletedAtMsMeta,
+        deletedAtMs.isAcceptableOrUnknown(
+          data['deleted_at_ms']!,
+          _deletedAtMsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('mail_mutation_state')) {
+      context.handle(
+        _mailMutationStateMeta,
+        mailMutationState.isAcceptableOrUnknown(
+          data['mail_mutation_state']!,
+          _mailMutationStateMeta,
+        ),
+      );
+    }
+    if (data.containsKey('mail_mutation_attempts')) {
+      context.handle(
+        _mailMutationAttemptsMeta,
+        mailMutationAttempts.isAcceptableOrUnknown(
+          data['mail_mutation_attempts']!,
+          _mailMutationAttemptsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('next_mail_mutation_at_ms')) {
+      context.handle(
+        _nextMailMutationAtMsMeta,
+        nextMailMutationAtMs.isAcceptableOrUnknown(
+          data['next_mail_mutation_at_ms']!,
+          _nextMailMutationAtMsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_mail_mutation_error')) {
+      context.handle(
+        _lastMailMutationErrorMeta,
+        lastMailMutationError.isAcceptableOrUnknown(
+          data['last_mail_mutation_error']!,
+          _lastMailMutationErrorMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -757,6 +863,26 @@ class $MessageRowsTable extends MessageRows
         DriftSqlType.int,
         data['${effectivePrefix}last_synced_at_ms'],
       ),
+      deletedAtMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deleted_at_ms'],
+      ),
+      mailMutationState: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mail_mutation_state'],
+      )!,
+      mailMutationAttempts: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}mail_mutation_attempts'],
+      )!,
+      nextMailMutationAtMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}next_mail_mutation_at_ms'],
+      ),
+      lastMailMutationError: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_mail_mutation_error'],
+      ),
     );
   }
 
@@ -781,6 +907,11 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
   final String? lastSyncError;
   final int? lastSyncAttemptAtMs;
   final int? lastSyncedAtMs;
+  final int? deletedAtMs;
+  final String mailMutationState;
+  final int mailMutationAttempts;
+  final int? nextMailMutationAtMs;
+  final String? lastMailMutationError;
   const MessageRow({
     required this.id,
     required this.threadId,
@@ -796,6 +927,11 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
     this.lastSyncError,
     this.lastSyncAttemptAtMs,
     this.lastSyncedAtMs,
+    this.deletedAtMs,
+    required this.mailMutationState,
+    required this.mailMutationAttempts,
+    this.nextMailMutationAtMs,
+    this.lastMailMutationError,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -825,6 +961,17 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
     }
     if (!nullToAbsent || lastSyncedAtMs != null) {
       map['last_synced_at_ms'] = Variable<int>(lastSyncedAtMs);
+    }
+    if (!nullToAbsent || deletedAtMs != null) {
+      map['deleted_at_ms'] = Variable<int>(deletedAtMs);
+    }
+    map['mail_mutation_state'] = Variable<String>(mailMutationState);
+    map['mail_mutation_attempts'] = Variable<int>(mailMutationAttempts);
+    if (!nullToAbsent || nextMailMutationAtMs != null) {
+      map['next_mail_mutation_at_ms'] = Variable<int>(nextMailMutationAtMs);
+    }
+    if (!nullToAbsent || lastMailMutationError != null) {
+      map['last_mail_mutation_error'] = Variable<String>(lastMailMutationError);
     }
     return map;
   }
@@ -857,6 +1004,17 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       lastSyncedAtMs: lastSyncedAtMs == null && nullToAbsent
           ? const Value.absent()
           : Value(lastSyncedAtMs),
+      deletedAtMs: deletedAtMs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deletedAtMs),
+      mailMutationState: Value(mailMutationState),
+      mailMutationAttempts: Value(mailMutationAttempts),
+      nextMailMutationAtMs: nextMailMutationAtMs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nextMailMutationAtMs),
+      lastMailMutationError: lastMailMutationError == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastMailMutationError),
     );
   }
 
@@ -882,6 +1040,17 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
         json['lastSyncAttemptAtMs'],
       ),
       lastSyncedAtMs: serializer.fromJson<int?>(json['lastSyncedAtMs']),
+      deletedAtMs: serializer.fromJson<int?>(json['deletedAtMs']),
+      mailMutationState: serializer.fromJson<String>(json['mailMutationState']),
+      mailMutationAttempts: serializer.fromJson<int>(
+        json['mailMutationAttempts'],
+      ),
+      nextMailMutationAtMs: serializer.fromJson<int?>(
+        json['nextMailMutationAtMs'],
+      ),
+      lastMailMutationError: serializer.fromJson<String?>(
+        json['lastMailMutationError'],
+      ),
     );
   }
   @override
@@ -902,6 +1071,13 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       'lastSyncError': serializer.toJson<String?>(lastSyncError),
       'lastSyncAttemptAtMs': serializer.toJson<int?>(lastSyncAttemptAtMs),
       'lastSyncedAtMs': serializer.toJson<int?>(lastSyncedAtMs),
+      'deletedAtMs': serializer.toJson<int?>(deletedAtMs),
+      'mailMutationState': serializer.toJson<String>(mailMutationState),
+      'mailMutationAttempts': serializer.toJson<int>(mailMutationAttempts),
+      'nextMailMutationAtMs': serializer.toJson<int?>(nextMailMutationAtMs),
+      'lastMailMutationError': serializer.toJson<String?>(
+        lastMailMutationError,
+      ),
     };
   }
 
@@ -920,6 +1096,11 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
     Value<String?> lastSyncError = const Value.absent(),
     Value<int?> lastSyncAttemptAtMs = const Value.absent(),
     Value<int?> lastSyncedAtMs = const Value.absent(),
+    Value<int?> deletedAtMs = const Value.absent(),
+    String? mailMutationState,
+    int? mailMutationAttempts,
+    Value<int?> nextMailMutationAtMs = const Value.absent(),
+    Value<String?> lastMailMutationError = const Value.absent(),
   }) => MessageRow(
     id: id ?? this.id,
     threadId: threadId ?? this.threadId,
@@ -945,6 +1126,15 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
     lastSyncedAtMs: lastSyncedAtMs.present
         ? lastSyncedAtMs.value
         : this.lastSyncedAtMs,
+    deletedAtMs: deletedAtMs.present ? deletedAtMs.value : this.deletedAtMs,
+    mailMutationState: mailMutationState ?? this.mailMutationState,
+    mailMutationAttempts: mailMutationAttempts ?? this.mailMutationAttempts,
+    nextMailMutationAtMs: nextMailMutationAtMs.present
+        ? nextMailMutationAtMs.value
+        : this.nextMailMutationAtMs,
+    lastMailMutationError: lastMailMutationError.present
+        ? lastMailMutationError.value
+        : this.lastMailMutationError,
   );
   MessageRow copyWithCompanion(MessageRowsCompanion data) {
     return MessageRow(
@@ -980,6 +1170,21 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
       lastSyncedAtMs: data.lastSyncedAtMs.present
           ? data.lastSyncedAtMs.value
           : this.lastSyncedAtMs,
+      deletedAtMs: data.deletedAtMs.present
+          ? data.deletedAtMs.value
+          : this.deletedAtMs,
+      mailMutationState: data.mailMutationState.present
+          ? data.mailMutationState.value
+          : this.mailMutationState,
+      mailMutationAttempts: data.mailMutationAttempts.present
+          ? data.mailMutationAttempts.value
+          : this.mailMutationAttempts,
+      nextMailMutationAtMs: data.nextMailMutationAtMs.present
+          ? data.nextMailMutationAtMs.value
+          : this.nextMailMutationAtMs,
+      lastMailMutationError: data.lastMailMutationError.present
+          ? data.lastMailMutationError.value
+          : this.lastMailMutationError,
     );
   }
 
@@ -999,7 +1204,12 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
           ..write('nextSyncAtMs: $nextSyncAtMs, ')
           ..write('lastSyncError: $lastSyncError, ')
           ..write('lastSyncAttemptAtMs: $lastSyncAttemptAtMs, ')
-          ..write('lastSyncedAtMs: $lastSyncedAtMs')
+          ..write('lastSyncedAtMs: $lastSyncedAtMs, ')
+          ..write('deletedAtMs: $deletedAtMs, ')
+          ..write('mailMutationState: $mailMutationState, ')
+          ..write('mailMutationAttempts: $mailMutationAttempts, ')
+          ..write('nextMailMutationAtMs: $nextMailMutationAtMs, ')
+          ..write('lastMailMutationError: $lastMailMutationError')
           ..write(')'))
         .toString();
   }
@@ -1020,6 +1230,11 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
     lastSyncError,
     lastSyncAttemptAtMs,
     lastSyncedAtMs,
+    deletedAtMs,
+    mailMutationState,
+    mailMutationAttempts,
+    nextMailMutationAtMs,
+    lastMailMutationError,
   );
   @override
   bool operator ==(Object other) =>
@@ -1038,7 +1253,12 @@ class MessageRow extends DataClass implements Insertable<MessageRow> {
           other.nextSyncAtMs == this.nextSyncAtMs &&
           other.lastSyncError == this.lastSyncError &&
           other.lastSyncAttemptAtMs == this.lastSyncAttemptAtMs &&
-          other.lastSyncedAtMs == this.lastSyncedAtMs);
+          other.lastSyncedAtMs == this.lastSyncedAtMs &&
+          other.deletedAtMs == this.deletedAtMs &&
+          other.mailMutationState == this.mailMutationState &&
+          other.mailMutationAttempts == this.mailMutationAttempts &&
+          other.nextMailMutationAtMs == this.nextMailMutationAtMs &&
+          other.lastMailMutationError == this.lastMailMutationError);
 }
 
 class MessageRowsCompanion extends UpdateCompanion<MessageRow> {
@@ -1056,6 +1276,11 @@ class MessageRowsCompanion extends UpdateCompanion<MessageRow> {
   final Value<String?> lastSyncError;
   final Value<int?> lastSyncAttemptAtMs;
   final Value<int?> lastSyncedAtMs;
+  final Value<int?> deletedAtMs;
+  final Value<String> mailMutationState;
+  final Value<int> mailMutationAttempts;
+  final Value<int?> nextMailMutationAtMs;
+  final Value<String?> lastMailMutationError;
   final Value<int> rowid;
   const MessageRowsCompanion({
     this.id = const Value.absent(),
@@ -1072,6 +1297,11 @@ class MessageRowsCompanion extends UpdateCompanion<MessageRow> {
     this.lastSyncError = const Value.absent(),
     this.lastSyncAttemptAtMs = const Value.absent(),
     this.lastSyncedAtMs = const Value.absent(),
+    this.deletedAtMs = const Value.absent(),
+    this.mailMutationState = const Value.absent(),
+    this.mailMutationAttempts = const Value.absent(),
+    this.nextMailMutationAtMs = const Value.absent(),
+    this.lastMailMutationError = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   MessageRowsCompanion.insert({
@@ -1089,6 +1319,11 @@ class MessageRowsCompanion extends UpdateCompanion<MessageRow> {
     this.lastSyncError = const Value.absent(),
     this.lastSyncAttemptAtMs = const Value.absent(),
     this.lastSyncedAtMs = const Value.absent(),
+    this.deletedAtMs = const Value.absent(),
+    this.mailMutationState = const Value.absent(),
+    this.mailMutationAttempts = const Value.absent(),
+    this.nextMailMutationAtMs = const Value.absent(),
+    this.lastMailMutationError = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        threadId = Value(threadId),
@@ -1110,6 +1345,11 @@ class MessageRowsCompanion extends UpdateCompanion<MessageRow> {
     Expression<String>? lastSyncError,
     Expression<int>? lastSyncAttemptAtMs,
     Expression<int>? lastSyncedAtMs,
+    Expression<int>? deletedAtMs,
+    Expression<String>? mailMutationState,
+    Expression<int>? mailMutationAttempts,
+    Expression<int>? nextMailMutationAtMs,
+    Expression<String>? lastMailMutationError,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -1128,6 +1368,14 @@ class MessageRowsCompanion extends UpdateCompanion<MessageRow> {
       if (lastSyncAttemptAtMs != null)
         'last_sync_attempt_at_ms': lastSyncAttemptAtMs,
       if (lastSyncedAtMs != null) 'last_synced_at_ms': lastSyncedAtMs,
+      if (deletedAtMs != null) 'deleted_at_ms': deletedAtMs,
+      if (mailMutationState != null) 'mail_mutation_state': mailMutationState,
+      if (mailMutationAttempts != null)
+        'mail_mutation_attempts': mailMutationAttempts,
+      if (nextMailMutationAtMs != null)
+        'next_mail_mutation_at_ms': nextMailMutationAtMs,
+      if (lastMailMutationError != null)
+        'last_mail_mutation_error': lastMailMutationError,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1147,6 +1395,11 @@ class MessageRowsCompanion extends UpdateCompanion<MessageRow> {
     Value<String?>? lastSyncError,
     Value<int?>? lastSyncAttemptAtMs,
     Value<int?>? lastSyncedAtMs,
+    Value<int?>? deletedAtMs,
+    Value<String>? mailMutationState,
+    Value<int>? mailMutationAttempts,
+    Value<int?>? nextMailMutationAtMs,
+    Value<String?>? lastMailMutationError,
     Value<int>? rowid,
   }) {
     return MessageRowsCompanion(
@@ -1164,6 +1417,12 @@ class MessageRowsCompanion extends UpdateCompanion<MessageRow> {
       lastSyncError: lastSyncError ?? this.lastSyncError,
       lastSyncAttemptAtMs: lastSyncAttemptAtMs ?? this.lastSyncAttemptAtMs,
       lastSyncedAtMs: lastSyncedAtMs ?? this.lastSyncedAtMs,
+      deletedAtMs: deletedAtMs ?? this.deletedAtMs,
+      mailMutationState: mailMutationState ?? this.mailMutationState,
+      mailMutationAttempts: mailMutationAttempts ?? this.mailMutationAttempts,
+      nextMailMutationAtMs: nextMailMutationAtMs ?? this.nextMailMutationAtMs,
+      lastMailMutationError:
+          lastMailMutationError ?? this.lastMailMutationError,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1213,6 +1472,25 @@ class MessageRowsCompanion extends UpdateCompanion<MessageRow> {
     if (lastSyncedAtMs.present) {
       map['last_synced_at_ms'] = Variable<int>(lastSyncedAtMs.value);
     }
+    if (deletedAtMs.present) {
+      map['deleted_at_ms'] = Variable<int>(deletedAtMs.value);
+    }
+    if (mailMutationState.present) {
+      map['mail_mutation_state'] = Variable<String>(mailMutationState.value);
+    }
+    if (mailMutationAttempts.present) {
+      map['mail_mutation_attempts'] = Variable<int>(mailMutationAttempts.value);
+    }
+    if (nextMailMutationAtMs.present) {
+      map['next_mail_mutation_at_ms'] = Variable<int>(
+        nextMailMutationAtMs.value,
+      );
+    }
+    if (lastMailMutationError.present) {
+      map['last_mail_mutation_error'] = Variable<String>(
+        lastMailMutationError.value,
+      );
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1236,6 +1514,11 @@ class MessageRowsCompanion extends UpdateCompanion<MessageRow> {
           ..write('lastSyncError: $lastSyncError, ')
           ..write('lastSyncAttemptAtMs: $lastSyncAttemptAtMs, ')
           ..write('lastSyncedAtMs: $lastSyncedAtMs, ')
+          ..write('deletedAtMs: $deletedAtMs, ')
+          ..write('mailMutationState: $mailMutationState, ')
+          ..write('mailMutationAttempts: $mailMutationAttempts, ')
+          ..write('nextMailMutationAtMs: $nextMailMutationAtMs, ')
+          ..write('lastMailMutationError: $lastMailMutationError, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2479,6 +2762,11 @@ typedef $$MessageRowsTableCreateCompanionBuilder =
       Value<String?> lastSyncError,
       Value<int?> lastSyncAttemptAtMs,
       Value<int?> lastSyncedAtMs,
+      Value<int?> deletedAtMs,
+      Value<String> mailMutationState,
+      Value<int> mailMutationAttempts,
+      Value<int?> nextMailMutationAtMs,
+      Value<String?> lastMailMutationError,
       Value<int> rowid,
     });
 typedef $$MessageRowsTableUpdateCompanionBuilder =
@@ -2497,6 +2785,11 @@ typedef $$MessageRowsTableUpdateCompanionBuilder =
       Value<String?> lastSyncError,
       Value<int?> lastSyncAttemptAtMs,
       Value<int?> lastSyncedAtMs,
+      Value<int?> deletedAtMs,
+      Value<String> mailMutationState,
+      Value<int> mailMutationAttempts,
+      Value<int?> nextMailMutationAtMs,
+      Value<String?> lastMailMutationError,
       Value<int> rowid,
     });
 
@@ -2610,6 +2903,31 @@ class $$MessageRowsTableFilterComposer
 
   ColumnFilters<int> get lastSyncedAtMs => $composableBuilder(
     column: $table.lastSyncedAtMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deletedAtMs => $composableBuilder(
+    column: $table.deletedAtMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mailMutationState => $composableBuilder(
+    column: $table.mailMutationState,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get mailMutationAttempts => $composableBuilder(
+    column: $table.mailMutationAttempts,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get nextMailMutationAtMs => $composableBuilder(
+    column: $table.nextMailMutationAtMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastMailMutationError => $composableBuilder(
+    column: $table.lastMailMutationError,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -2736,6 +3054,31 @@ class $$MessageRowsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get deletedAtMs => $composableBuilder(
+    column: $table.deletedAtMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mailMutationState => $composableBuilder(
+    column: $table.mailMutationState,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get mailMutationAttempts => $composableBuilder(
+    column: $table.mailMutationAttempts,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get nextMailMutationAtMs => $composableBuilder(
+    column: $table.nextMailMutationAtMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get lastMailMutationError => $composableBuilder(
+    column: $table.lastMailMutationError,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$ThreadRowsTableOrderingComposer get threadId {
     final $$ThreadRowsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -2823,6 +3166,31 @@ class $$MessageRowsTableAnnotationComposer
 
   GeneratedColumn<int> get lastSyncedAtMs => $composableBuilder(
     column: $table.lastSyncedAtMs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get deletedAtMs => $composableBuilder(
+    column: $table.deletedAtMs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get mailMutationState => $composableBuilder(
+    column: $table.mailMutationState,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get mailMutationAttempts => $composableBuilder(
+    column: $table.mailMutationAttempts,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get nextMailMutationAtMs => $composableBuilder(
+    column: $table.nextMailMutationAtMs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get lastMailMutationError => $composableBuilder(
+    column: $table.lastMailMutationError,
     builder: (column) => column,
   );
 
@@ -2917,6 +3285,11 @@ class $$MessageRowsTableTableManager
                 Value<String?> lastSyncError = const Value.absent(),
                 Value<int?> lastSyncAttemptAtMs = const Value.absent(),
                 Value<int?> lastSyncedAtMs = const Value.absent(),
+                Value<int?> deletedAtMs = const Value.absent(),
+                Value<String> mailMutationState = const Value.absent(),
+                Value<int> mailMutationAttempts = const Value.absent(),
+                Value<int?> nextMailMutationAtMs = const Value.absent(),
+                Value<String?> lastMailMutationError = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MessageRowsCompanion(
                 id: id,
@@ -2933,6 +3306,11 @@ class $$MessageRowsTableTableManager
                 lastSyncError: lastSyncError,
                 lastSyncAttemptAtMs: lastSyncAttemptAtMs,
                 lastSyncedAtMs: lastSyncedAtMs,
+                deletedAtMs: deletedAtMs,
+                mailMutationState: mailMutationState,
+                mailMutationAttempts: mailMutationAttempts,
+                nextMailMutationAtMs: nextMailMutationAtMs,
+                lastMailMutationError: lastMailMutationError,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -2951,6 +3329,11 @@ class $$MessageRowsTableTableManager
                 Value<String?> lastSyncError = const Value.absent(),
                 Value<int?> lastSyncAttemptAtMs = const Value.absent(),
                 Value<int?> lastSyncedAtMs = const Value.absent(),
+                Value<int?> deletedAtMs = const Value.absent(),
+                Value<String> mailMutationState = const Value.absent(),
+                Value<int> mailMutationAttempts = const Value.absent(),
+                Value<int?> nextMailMutationAtMs = const Value.absent(),
+                Value<String?> lastMailMutationError = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MessageRowsCompanion.insert(
                 id: id,
@@ -2967,6 +3350,11 @@ class $$MessageRowsTableTableManager
                 lastSyncError: lastSyncError,
                 lastSyncAttemptAtMs: lastSyncAttemptAtMs,
                 lastSyncedAtMs: lastSyncedAtMs,
+                deletedAtMs: deletedAtMs,
+                mailMutationState: mailMutationState,
+                mailMutationAttempts: mailMutationAttempts,
+                nextMailMutationAtMs: nextMailMutationAtMs,
+                lastMailMutationError: lastMailMutationError,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

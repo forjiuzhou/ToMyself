@@ -85,6 +85,29 @@ void main() {
     expect(gateway.sent, hasLength(1));
     expect(gateway.lookups, [message.rfcMessageId]);
   });
+
+  test('moves a synced message to Gmail trash and restores it', () async {
+    final threadId = await repository.write(subject: '删除', body: '稍后删掉。');
+    await coordinator.pushPending();
+    var message =
+        (await repository.watchThread(threadId).first)!.messages.single;
+
+    await repository.deleteMessage(message.id);
+    final deleted = await coordinator.pushPending();
+    message = (await repository.watchThread(threadId).first)!.messages.single;
+
+    expect(deleted.mutatedCount, 1);
+    expect(gateway.trashed, [message.remoteMessageId]);
+    expect(message.mailMutationState, MailMutationState.trashed);
+
+    await repository.restoreMessage(message.id);
+    final restored = await coordinator.pushPending();
+    message = (await repository.watchThread(threadId).first)!.messages.single;
+
+    expect(restored.mutatedCount, 1);
+    expect(gateway.restored, [message.remoteMessageId]);
+    expect(message.mailMutationState, MailMutationState.none);
+  });
 }
 
 final class _FakeMailGateway implements MailGateway {
@@ -92,6 +115,8 @@ final class _FakeMailGateway implements MailGateway {
   bool loseFirstSendReceipt = false;
   final sent = <OutgoingMail>[];
   final lookups = <String>[];
+  final trashed = <String>[];
+  final restored = <String>[];
   final _remoteByRfcMessageId = <String, RemoteMailIdentity>{};
 
   @override
@@ -119,5 +144,15 @@ final class _FakeMailGateway implements MailGateway {
       );
     }
     return remote;
+  }
+
+  @override
+  Future<void> trash(String remoteMessageId) async {
+    trashed.add(remoteMessageId);
+  }
+
+  @override
+  Future<void> restore(String remoteMessageId) async {
+    restored.add(remoteMessageId);
   }
 }

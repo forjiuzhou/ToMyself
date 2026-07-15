@@ -21,9 +21,19 @@ class PlatformFileArchiveGateway implements FileArchiveGateway {
   @override
   Future<FileArchiveWriteResult> writeDocuments(
     List<FileArchiveDocument> documents,
+  ) => _write('writeDocuments', documents);
+
+  @override
+  Future<FileArchiveWriteResult> replaceDocuments(
+    List<FileArchiveDocument> documents,
+  ) => _write('replaceDocuments', documents);
+
+  Future<FileArchiveWriteResult> _write(
+    String method,
+    List<FileArchiveDocument> documents,
   ) async {
     try {
-      final value = await _channel.invokeMethod<Object?>('writeDocuments', {
+      final value = await _channel.invokeMethod<Object?>(method, {
         'documents': documents
             .map(
               (document) => {

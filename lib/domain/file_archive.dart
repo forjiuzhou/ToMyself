@@ -27,5 +27,9 @@ abstract interface class FileArchiveGateway {
     List<FileArchiveDocument> documents,
   );
 
+  Future<FileArchiveWriteResult> replaceDocuments(
+    List<FileArchiveDocument> documents,
+  );
+
   Future<bool> chooseDirectory();
 }

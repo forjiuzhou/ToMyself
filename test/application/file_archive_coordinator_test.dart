@@ -37,7 +37,7 @@ void main() {
       expect(gateway.documents, hasLength(2));
       expect(coordinator.state.status, FileArchiveStatus.archived);
       expect(coordinator.state.location, FileArchiveLocation.iCloudDrive);
-      expect(coordinator.state.displayPath, 'iCloud Drive/ToMyself/Letters');
+      expect(coordinator.state.displayPath, 'iCloud Drive/ToMyself');
     },
   );
 
@@ -58,6 +58,22 @@ void main() {
     expect(gateway.writeCount, 1);
     expect(gateway.documents, hasLength(1));
   });
+
+  test(
+    'keeps a fully deleted thread in the recently deleted archive',
+    () async {
+      final threadId = await repository.write(subject: '方向', body: '第一封');
+      await repository.deleteThread(threadId);
+
+      await coordinator.syncAll();
+
+      expect(gateway.documents, hasLength(1));
+      expect(
+        gateway.documents.single.relativePath,
+        startsWith('Recently Deleted/'),
+      );
+    },
+  );
 }
 
 class _FakeArchiveGateway implements FileArchiveGateway {
@@ -75,8 +91,13 @@ class _FakeArchiveGateway implements FileArchiveGateway {
     this.documents = documents;
     return FileArchiveWriteResult(
       location: FileArchiveLocation.iCloudDrive,
-      displayPath: 'iCloud Drive/ToMyself/Letters',
+      displayPath: 'iCloud Drive/ToMyself',
       documentCount: documents.length,
     );
   }
+
+  @override
+  Future<FileArchiveWriteResult> replaceDocuments(
+    List<FileArchiveDocument> documents,
+  ) => writeDocuments(documents);
 }

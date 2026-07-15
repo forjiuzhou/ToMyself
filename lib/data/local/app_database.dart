@@ -29,6 +29,13 @@ class MessageRows extends Table {
   TextColumn get lastSyncError => text().nullable()();
   IntColumn get lastSyncAttemptAtMs => integer().nullable()();
   IntColumn get lastSyncedAtMs => integer().nullable()();
+  IntColumn get deletedAtMs => integer().nullable()();
+  TextColumn get mailMutationState =>
+      text().withDefault(const Constant('none'))();
+  IntColumn get mailMutationAttempts =>
+      integer().withDefault(const Constant(0))();
+  IntColumn get nextMailMutationAtMs => integer().nullable()();
+  TextColumn get lastMailMutationError => text().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {id};
@@ -72,7 +79,7 @@ final class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -118,6 +125,16 @@ final class AppDatabase extends _$AppDatabase {
       }
       if (from < 3) {
         await migrator.createTable(draftRows);
+      }
+      if (from < 4) {
+        await migrator.addColumn(messageRows, messageRows.deletedAtMs);
+        await migrator.addColumn(messageRows, messageRows.mailMutationState);
+        await migrator.addColumn(messageRows, messageRows.mailMutationAttempts);
+        await migrator.addColumn(messageRows, messageRows.nextMailMutationAtMs);
+        await migrator.addColumn(
+          messageRows,
+          messageRows.lastMailMutationError,
+        );
       }
     },
     beforeOpen: (details) async {

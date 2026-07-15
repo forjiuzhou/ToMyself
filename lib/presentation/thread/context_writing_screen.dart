@@ -42,7 +42,6 @@ class _ContextWritingScreenState extends State<ContextWritingScreen> {
   late String _parentMessageId;
   bool _loadingDraft = true;
   bool _saving = false;
-  bool _isComposing = true;
   bool _contextExpanded = true;
   bool _scrollAfterBuild = true;
 
@@ -58,7 +57,7 @@ class _ContextWritingScreenState extends State<ContextWritingScreen> {
   @override
   void dispose() {
     _draftTimer?.cancel();
-    if (_isComposing && !_saving && !_loadingDraft) {
+    if (!_saving && !_loadingDraft) {
       unawaited(_persistDraft(_parentMessageId, _bodyController.text));
     }
     _bodyController.dispose();
@@ -68,7 +67,7 @@ class _ContextWritingScreenState extends State<ContextWritingScreen> {
   }
 
   void _onBodyChanged() {
-    if (_loadingDraft || !_isComposing || _saving) return;
+    if (_loadingDraft || _saving) return;
     _draftTimer?.cancel();
     final parentMessageId = _parentMessageId;
     final body = _bodyController.text;
@@ -109,7 +108,7 @@ class _ContextWritingScreenState extends State<ContextWritingScreen> {
 
   Future<void> _save() async {
     final body = _bodyController.text.trim();
-    if (body.isEmpty || _saving || _loadingDraft || !_isComposing) return;
+    if (body.isEmpty || _saving || _loadingDraft) return;
 
     _draftTimer?.cancel();
     final previousParentId = _parentMessageId;
@@ -128,15 +127,14 @@ class _ContextWritingScreenState extends State<ContextWritingScreen> {
 
       _loadingDraft = true;
       _bodyController.clear();
-      _bodyFocus.unfocus();
       setState(() {
         _parentMessageId = messageId;
         _loadingDraft = false;
         _saving = false;
-        _isComposing = false;
-        _contextExpanded = true;
-        _scrollAfterBuild = true;
       });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('已存下'), duration: Duration(seconds: 1)),
+      );
       final syncCoordinator = widget.syncCoordinator;
       if (syncCoordinator != null) {
         unawaited(syncCoordinator.pushPending());
@@ -155,9 +153,9 @@ class _ContextWritingScreenState extends State<ContextWritingScreen> {
   }
 
   Future<void> _switchParent(String messageId) async {
-    if (messageId == _parentMessageId && _isComposing) return;
+    if (messageId == _parentMessageId) return;
     _draftTimer?.cancel();
-    if (_isComposing && !_loadingDraft) {
+    if (!_loadingDraft) {
       await _persistDraft(_parentMessageId, _bodyController.text);
     }
     if (!mounted) return;
@@ -167,23 +165,11 @@ class _ContextWritingScreenState extends State<ContextWritingScreen> {
     _bodyFocus.unfocus();
     setState(() {
       _parentMessageId = messageId;
-      _isComposing = true;
-      _contextExpanded = true;
-      _scrollAfterBuild = true;
+      _contextExpanded = false;
     });
     await _loadDraft(messageId);
-  }
-
-  Future<void> _continueWriting() async {
-    setState(() {
-      _isComposing = true;
-      _loadingDraft = true;
-    });
-    await _loadDraft(_parentMessageId);
     if (!mounted) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _bodyFocus.requestFocus();
-    });
+    _bodyFocus.requestFocus();
   }
 
   void _toggleContext() {
@@ -228,14 +214,22 @@ class _ContextWritingScreenState extends State<ContextWritingScreen> {
               overflow: TextOverflow.ellipsis,
             ),
             actions: [
+              IconButton(
+                onPressed: path.isEmpty ? null : _toggleContext,
+                tooltip: _contextExpanded ? '收起上下文' : '查看上下文',
+                icon: Icon(
+                  _contextExpanded
+                      ? Icons.vertical_align_center
+                      : Icons.view_agenda_outlined,
+                ),
+              ),
               ListenableBuilder(
                 listenable: _bodyController,
                 builder: (context, _) => TextButton(
                   onPressed:
                       _bodyController.text.trim().isEmpty ||
                           _saving ||
-                          _loadingDraft ||
-                          !_isComposing
+                          _loadingDraft
                       ? null
                       : _save,
                   child: _saving
@@ -255,97 +249,25 @@ class _ContextWritingScreenState extends State<ContextWritingScreen> {
                     : const Center(child: CircularProgressIndicator())
               : SafeArea(
                   top: false,
-                  child: Column(
-                    children: [
-                      _ContextHeader(
-                        messageCount: path.length,
-                        expanded: _contextExpanded,
-                        onTap: _toggleContext,
-                      ),
-                      Expanded(
-                        child: _WritingBody(
-                          path: path,
-                          currentParentId: _parentMessageId,
-                          contextExpanded: _contextExpanded,
-                          expandedMessages: _expandedMessages,
-                          onToggleMessage: (messageId) => setState(() {
-                            if (!_expandedMessages.add(messageId)) {
-                              _expandedMessages.remove(messageId);
-                            }
-                          }),
-                          onSwitchParent: _switchParent,
-                          controller: _bodyController,
-                          focusNode: _bodyFocus,
-                          scrollController: _scrollController,
-                          loadingDraft: _loadingDraft,
-                          isComposing: _isComposing,
-                          onContinue: _continueWriting,
-                        ),
-                      ),
-                    ],
+                  child: _WritingBody(
+                    path: path,
+                    currentParentId: _parentMessageId,
+                    contextExpanded: _contextExpanded,
+                    expandedMessages: _expandedMessages,
+                    onToggleMessage: (messageId) => setState(() {
+                      if (!_expandedMessages.add(messageId)) {
+                        _expandedMessages.remove(messageId);
+                      }
+                    }),
+                    onSwitchParent: _switchParent,
+                    controller: _bodyController,
+                    focusNode: _bodyFocus,
+                    scrollController: _scrollController,
+                    loadingDraft: _loadingDraft,
                   ),
                 ),
         );
       },
-    );
-  }
-}
-
-class _ContextHeader extends StatelessWidget {
-  const _ContextHeader({
-    required this.messageCount,
-    required this.expanded,
-    required this.onTap,
-  });
-
-  final int messageCount;
-  final bool expanded;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: AppColors.surface,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: AppColors.line)),
-          ),
-          child: ConstrainedPage(
-            child: SizedBox(
-              height: 52,
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.account_tree_outlined,
-                    size: 19,
-                    color: AppColors.primary,
-                  ),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Text(
-                      '脉络 $messageCount 封',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
-                  Text(
-                    expanded ? '收起' : '展开',
-                    style: Theme.of(
-                      context,
-                    ).textTheme.labelMedium?.copyWith(color: AppColors.primary),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    expanded ? Icons.expand_less : Icons.expand_more,
-                    color: AppColors.primary,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
@@ -362,8 +284,6 @@ class _WritingBody extends StatelessWidget {
     required this.focusNode,
     required this.scrollController,
     required this.loadingDraft,
-    required this.isComposing,
-    required this.onContinue,
   });
 
   final List<LetterMessage> path;
@@ -376,15 +296,13 @@ class _WritingBody extends StatelessWidget {
   final FocusNode focusNode;
   final ScrollController scrollController;
   final bool loadingDraft;
-  final bool isComposing;
-  final VoidCallback onContinue;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final contextHeight = contextExpanded
-            ? constraints.maxHeight * (isComposing ? 0.52 : 0.78)
+            ? constraints.maxHeight * 0.54
             : 0.0;
         return Column(
           children: [
@@ -409,13 +327,11 @@ class _WritingBody extends StatelessWidget {
               color: AppColors.line,
             ),
             Expanded(
-              child: isComposing
-                  ? _WritingEditor(
-                      controller: controller,
-                      focusNode: focusNode,
-                      loadingDraft: loadingDraft,
-                    )
-                  : _ContinuePanel(message: path.last, onContinue: onContinue),
+              child: _WritingEditor(
+                controller: controller,
+                focusNode: focusNode,
+                loadingDraft: loadingDraft,
+              ),
             ),
           ],
         );
@@ -455,7 +371,6 @@ class _ContextList extends StatelessWidget {
                 for (var index = 0; index < path.length; index++) ...[
                   _ContextMessage(
                     message: path[index],
-                    parent: index == 0 ? null : path[index - 1],
                     isCurrent: path[index].id == currentParentId,
                     expanded: expandedMessages.contains(path[index].id),
                     onToggle: () => onToggleMessage(path[index].id),
@@ -476,7 +391,6 @@ class _ContextList extends StatelessWidget {
 class _ContextMessage extends StatelessWidget {
   const _ContextMessage({
     required this.message,
-    required this.parent,
     required this.isCurrent,
     required this.expanded,
     required this.onToggle,
@@ -484,7 +398,6 @@ class _ContextMessage extends StatelessWidget {
   });
 
   final LetterMessage message;
-  final LetterMessage? parent;
   final bool isCurrent;
   final bool expanded;
   final VoidCallback onToggle;
@@ -492,70 +405,100 @@ class _ContextMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.bodyLarge!;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: isCurrent
+            ? const Border(left: BorderSide(color: AppColors.primary, width: 2))
+            : null,
+      ),
+      child: Padding(
+        padding: EdgeInsets.only(left: isCurrent ? 12 : 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: Text(
-                formatMessageDate(message.createdAt),
-                style: Theme.of(
-                  context,
-                ).textTheme.labelMedium?.copyWith(color: AppColors.mutedInk),
-              ),
-            ),
-            MessageSyncStatus(message: message),
-          ],
-        ),
-        if (parent != null) ...[
-          const SizedBox(height: 5),
-          Text(
-            '接着 ${formatRelativeDate(parent!.createdAt)} 写',
-            style: Theme.of(
-              context,
-            ).textTheme.labelMedium?.copyWith(color: AppColors.primary),
-          ),
-        ],
-        const SizedBox(height: 11),
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final painter = TextPainter(
-              text: TextSpan(text: message.body, style: style),
-              maxLines: 5,
-              textDirection: Directionality.of(context),
-            )..layout(maxWidth: constraints.maxWidth);
-            final canCollapse = painter.didExceedMaxLines;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            Row(
               children: [
-                SelectionArea(
+                Expanded(
                   child: Text(
-                    message.body,
-                    maxLines: expanded ? null : 5,
-                    overflow: expanded ? null : TextOverflow.ellipsis,
-                    style: style,
+                    formatMessageDate(message.createdAt),
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: AppColors.mutedInk,
+                    ),
                   ),
                 ),
-                if (canCollapse || expanded)
-                  TextButton(
-                    onPressed: onToggle,
-                    child: Text(expanded ? '收起' : '展开'),
+                MessageSyncStatus(message: message),
+                if (!isCurrent && !message.isDeleted)
+                  IconButton(
+                    onPressed: onContinueFromHere,
+                    tooltip: '从这里续写',
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.edit_outlined, size: 19),
                   ),
               ],
-            );
-          },
+            ),
+            const SizedBox(height: 8),
+            if (message.isDeleted)
+              Text(
+                '已删除的记录',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: AppColors.mutedInk,
+                  fontStyle: FontStyle.italic,
+                ),
+              )
+            else
+              _CollapsibleBody(
+                body: message.body,
+                expanded: expanded,
+                onToggle: onToggle,
+              ),
+          ],
         ),
-        if (!isCurrent) ...[
-          const SizedBox(height: 4),
-          TextButton.icon(
-            onPressed: onContinueFromHere,
-            icon: const Icon(Icons.edit_outlined, size: 18),
-            label: const Text('从这里续写'),
-          ),
-        ],
-      ],
+      ),
+    );
+  }
+}
+
+class _CollapsibleBody extends StatelessWidget {
+  const _CollapsibleBody({
+    required this.body,
+    required this.expanded,
+    required this.onToggle,
+  });
+
+  final String body;
+  final bool expanded;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodyLarge!;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final painter = TextPainter(
+          text: TextSpan(text: body, style: style),
+          maxLines: 5,
+          textDirection: Directionality.of(context),
+        )..layout(maxWidth: constraints.maxWidth);
+        final canCollapse = painter.didExceedMaxLines;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SelectionArea(
+              child: Text(
+                body,
+                maxLines: expanded ? null : 5,
+                overflow: expanded ? null : TextOverflow.ellipsis,
+                style: style,
+              ),
+            ),
+            if (canCollapse || expanded)
+              TextButton(
+                onPressed: onToggle,
+                child: Text(expanded ? '收起' : '展开'),
+              ),
+          ],
+        );
+      },
     );
   }
 }
@@ -574,63 +517,24 @@ class _WritingEditor extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ConstrainedPage(
-      child: Column(
-        children: [
-          const SizedBox(height: 14),
-          Text(
-            '接着这里写',
-            style: Theme.of(
-              context,
-            ).textTheme.labelMedium?.copyWith(color: AppColors.mutedInk),
-          ),
-          const SizedBox(height: 4),
-          Expanded(
-            child: TextField(
-              controller: controller,
-              focusNode: focusNode,
-              enabled: !loadingDraft,
-              expands: true,
-              maxLines: null,
-              keyboardType: TextInputType.multiline,
-              textCapitalization: TextCapitalization.sentences,
-              textAlignVertical: TextAlignVertical.top,
-              style: Theme.of(context).textTheme.bodyLarge,
-              decoration: const InputDecoration(
-                hintText: '写下此刻的想法……',
-                filled: false,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                contentPadding: EdgeInsets.symmetric(vertical: 12),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ContinuePanel extends StatelessWidget {
-  const _ContinuePanel({required this.message, required this.onContinue});
-
-  final LetterMessage message;
-  final VoidCallback onContinue;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          MessageSyncStatus(message: message),
-          const SizedBox(height: 18),
-          FilledButton.icon(
-            onPressed: onContinue,
-            icon: const Icon(Icons.edit_outlined),
-            label: const Text('继续写'),
-          ),
-        ],
+      child: TextField(
+        controller: controller,
+        focusNode: focusNode,
+        enabled: !loadingDraft,
+        expands: true,
+        maxLines: null,
+        keyboardType: TextInputType.multiline,
+        textCapitalization: TextCapitalization.sentences,
+        textAlignVertical: TextAlignVertical.top,
+        style: Theme.of(context).textTheme.bodyLarge,
+        decoration: const InputDecoration(
+          hintText: '写下此刻的想法……',
+          filled: false,
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          contentPadding: EdgeInsets.symmetric(vertical: 18),
+        ),
       ),
     );
   }

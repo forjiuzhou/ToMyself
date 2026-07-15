@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../application/file_archive_coordinator.dart';
@@ -39,12 +41,91 @@ class ThreadScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _deleteMessage(
+    BuildContext context,
+    LetterMessage message,
+    int remainingCount,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    await repository.deleteMessage(message.id);
+    _syncDeletion();
+    if (remainingCount == 0 && navigator.canPop()) {
+      navigator.pop();
+    }
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: const Text('已移到最近删除'),
+        action: SnackBarAction(
+          label: '撤销',
+          onPressed: () async {
+            await repository.restoreMessage(message.id);
+            _syncDeletion();
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _deleteThread(BuildContext context, int messageCount) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('删除整组信件？'),
+        content: Text('$messageCount 封信会移到最近删除。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('删除'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    await repository.deleteThread(threadId);
+    _syncDeletion();
+    navigator.pop();
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(
+      SnackBar(
+        content: const Text('已移到最近删除'),
+        action: SnackBarAction(
+          label: '撤销',
+          onPressed: () async {
+            await repository.restoreDeletedThread(threadId);
+            _syncDeletion();
+          },
+        ),
+      ),
+    );
+  }
+
+  void _syncDeletion() {
+    final archive = fileArchiveCoordinator;
+    if (archive != null) unawaited(archive.syncAll());
+    final sync = syncCoordinator;
+    if (sync != null) unawaited(sync.pushPending());
+  }
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<LetterThread?>(
       stream: repository.watchThread(threadId),
       builder: (context, snapshot) {
         final thread = snapshot.data;
+        final messages =
+            thread?.messages
+                .where((message) => !message.isDeleted)
+                .toList(growable: false) ??
+            const <LetterMessage>[];
         return Scaffold(
           appBar: AppBar(
             title: Text(
@@ -52,32 +133,69 @@ class ThreadScreen extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
+            actions: [
+              if (messages.isNotEmpty)
+                PopupMenuButton<String>(
+                  tooltip: '更多',
+                  icon: const Icon(Icons.more_horiz),
+                  onSelected: (value) {
+                    if (value == 'delete') {
+                      unawaited(_deleteThread(context, messages.length));
+                    }
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Row(
+                        children: [
+                          Icon(Icons.delete_outline, color: AppColors.warm),
+                          SizedBox(width: 10),
+                          Text('删除整组信件'),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              const SizedBox(width: 4),
+            ],
           ),
           body: thread == null
               ? snapshot.hasError
                     ? const Center(child: Text('这组信件暂时无法读取'))
                     : const Center(child: CircularProgressIndicator())
+              : messages.isEmpty
+              ? const SizedBox.shrink()
               : Column(
                   children: [
                     Expanded(
                       child: ListView.separated(
                         padding: const EdgeInsets.fromLTRB(20, 12, 20, 30),
-                        itemCount: thread.messages.length,
+                        itemCount: messages.length,
                         separatorBuilder: (_, _) => const SizedBox(height: 18),
                         itemBuilder: (context, index) {
-                          final message = thread.messages[index];
-                          final path = pathToMessage(thread, message.id);
+                          final message = messages[index];
                           return Center(
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(maxWidth: 720),
-                              child: _MessageBlock(
-                                message: message,
-                                parent: parentOf(thread, message),
-                                ancestorCount: path.length - 1,
-                                onOpenContext: () =>
-                                    _openWriting(context, message),
-                                onContinue: () =>
-                                    _openWriting(context, message),
+                              child: Dismissible(
+                                key: ValueKey(message.id),
+                                direction: DismissDirection.endToStart,
+                                background: const _DeleteBackground(),
+                                onDismissed: (_) => unawaited(
+                                  _deleteMessage(
+                                    context,
+                                    message,
+                                    messages.length - 1,
+                                  ),
+                                ),
+                                child: _MessageBlock(
+                                  message: message,
+                                  parent: parentOf(thread, message),
+                                  onOpenContext: () =>
+                                      _openWriting(context, message),
+                                  onContinue: () =>
+                                      _openWriting(context, message),
+                                ),
                               ),
                             ),
                           );
@@ -85,7 +203,7 @@ class ThreadScreen extends StatelessWidget {
                       ),
                     ),
                     _ContinueBar(
-                      onTap: () => _openWriting(context, thread.messages.last),
+                      onTap: () => _openWriting(context, messages.last),
                     ),
                   ],
                 ),
@@ -99,14 +217,12 @@ class _MessageBlock extends StatelessWidget {
   const _MessageBlock({
     required this.message,
     required this.parent,
-    required this.ancestorCount,
     required this.onOpenContext,
     required this.onContinue,
   });
 
   final LetterMessage message;
   final LetterMessage? parent;
-  final int ancestorCount;
   final VoidCallback onOpenContext;
   final VoidCallback onContinue;
 
@@ -143,7 +259,7 @@ class _MessageBlock extends StatelessWidget {
               ],
             ),
             if (parent != null) ...[
-              const SizedBox(height: 5),
+              const SizedBox(height: 4),
               InkWell(
                 onTap: onOpenContext,
                 child: Padding(
@@ -151,37 +267,33 @@ class _MessageBlock extends StatelessWidget {
                   child: Row(
                     children: [
                       const Icon(
-                        Icons.subdirectory_arrow_right,
+                        Icons.reply,
                         size: 17,
-                        color: AppColors.primary,
+                        color: AppColors.mutedInk,
                       ),
                       const SizedBox(width: 7),
                       Expanded(
                         child: Text(
-                          '接着 ${formatRelativeDate(parent!.createdAt)} 写',
+                          parent!.isDeleted
+                              ? '回复对象已删除'
+                              : _preview(parent!.body),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: Theme.of(context).textTheme.labelMedium
-                              ?.copyWith(color: AppColors.primary),
+                              ?.copyWith(color: AppColors.mutedInk),
                         ),
                       ),
-                      Text(
-                        '上文 $ancestorCount 封',
-                        style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(color: AppColors.primary),
-                      ),
-                      const SizedBox(width: 2),
                       const Icon(
                         Icons.chevron_right,
                         size: 19,
-                        color: AppColors.primary,
+                        color: AppColors.mutedInk,
                       ),
                     ],
                   ),
                 ),
               ),
             ],
-            const SizedBox(height: 11),
+            const SizedBox(height: 9),
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: SelectableText(
@@ -193,6 +305,12 @@ class _MessageBlock extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  static String _preview(String body) {
+    final value = body.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (value.runes.length <= 36) return value;
+    return '${String.fromCharCodes(value.runes.take(36))}…';
   }
 }
 
@@ -226,13 +344,12 @@ class _ContinueBar extends StatelessWidget {
                     const SizedBox(width: 11),
                     Expanded(
                       child: Text(
-                        '接着最新一封写……',
+                        '写下回应…',
                         style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                           color: AppColors.mutedInk,
                         ),
                       ),
                     ),
-                    const Icon(Icons.chevron_right, color: AppColors.mutedInk),
                   ],
                 ),
               ),
@@ -240,6 +357,20 @@ class _ContinueBar extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _DeleteBackground extends StatelessWidget {
+  const _DeleteBackground();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: AppColors.warm,
+      alignment: Alignment.centerRight,
+      padding: const EdgeInsets.only(right: 20),
+      child: const Icon(Icons.delete_outline, color: Colors.white),
     );
   }
 }

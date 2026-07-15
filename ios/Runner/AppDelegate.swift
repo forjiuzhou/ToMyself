@@ -23,6 +23,12 @@ import UIKit
       switch call.method {
       case "writeDocuments":
         FileArchiveWriter.write(arguments: call.arguments, result: result)
+      case "replaceDocuments":
+        FileArchiveWriter.write(
+          arguments: call.arguments,
+          replacingExisting: true,
+          result: result
+        )
       case "chooseDirectory":
         guard let self, directoryPicker == nil else {
           result(
@@ -146,7 +152,11 @@ private enum FileArchiveWriter {
     UserDefaults.standard.set(bookmark, forKey: bookmarkKey)
   }
 
-  static func write(arguments: Any?, result: @escaping FlutterResult) {
+  static func write(
+    arguments: Any?,
+    replacingExisting: Bool = false,
+    result: @escaping FlutterResult
+  ) {
     guard
       let arguments = arguments as? [String: Any],
       let documents = arguments["documents"] as? [[String: Any]]
@@ -169,12 +179,23 @@ private enum FileArchiveWriter {
             destination.securityScopedURL?.stopAccessingSecurityScopedResource()
           }
         }
-        try FileManager.default.createDirectory(
-          at: destination.rootURL.appendingPathComponent("Letters", isDirectory: true),
-          withIntermediateDirectories: true
-        )
+        for folder in ["Letters", "Recently Deleted"] {
+          try FileManager.default.createDirectory(
+            at: destination.rootURL.appendingPathComponent(folder, isDirectory: true),
+            withIntermediateDirectories: true
+          )
+        }
         for document in documents {
           try write(document: document, to: destination.rootURL)
+        }
+        if replacingExisting {
+          let expectedPaths = Set(
+            documents.compactMap { $0["relativePath"] as? String }
+          )
+          try removeStaleDocuments(
+            from: destination.rootURL,
+            expectedPaths: expectedPaths
+          )
         }
         DispatchQueue.main.async {
           result([
@@ -222,8 +243,8 @@ private enum FileArchiveWriter {
         rootURL: url,
         location: isICloud ? "icloud" : "selected",
         displayPath: isICloud
-          ? "iCloud Drive/\(name)/Letters"
-          : "文件/\(name)/Letters",
+          ? "iCloud Drive/\(name)"
+          : "文件/\(name)",
         securityScopedURL: url,
         shouldStopAccessing: true
       )
@@ -240,7 +261,7 @@ private enum FileArchiveWriter {
     return Destination(
       rootURL: documentsURL,
       location: "local",
-      displayPath: "我的 iPhone/ToMyself/Letters",
+      displayPath: "我的 iPhone/ToMyself",
       securityScopedURL: nil,
       shouldStopAccessing: false
     )
@@ -297,6 +318,60 @@ private enum FileArchiveWriter {
     }
     if let writeError {
       throw writeError
+    }
+  }
+
+  private static func removeStaleDocuments(
+    from rootURL: URL,
+    expectedPaths: Set<String>
+  ) throws {
+    let fileManager = FileManager.default
+    for folder in ["Letters", "Recently Deleted"] {
+      let folderURL = rootURL.appendingPathComponent(folder, isDirectory: true)
+      guard let enumerator = fileManager.enumerator(
+        at: folderURL,
+        includingPropertiesForKeys: [.isRegularFileKey],
+        options: [.skipsHiddenFiles]
+      ) else { continue }
+
+      for case let fileURL as URL in enumerator {
+        guard
+          fileURL.pathExtension.lowercased() == "md",
+          let contents = try? String(contentsOf: fileURL, encoding: .utf8),
+          contents.hasPrefix("<!-- tomyself:v1:")
+        else { continue }
+
+        let rootPath = rootURL.standardizedFileURL.path + "/"
+        let filePath = fileURL.standardizedFileURL.path
+        guard filePath.hasPrefix(rootPath) else { continue }
+        let relativePath = String(filePath.dropFirst(rootPath.count))
+        if !expectedPaths.contains(relativePath) {
+          try remove(fileURL)
+        }
+      }
+    }
+  }
+
+  private static func remove(_ fileURL: URL) throws {
+    let coordinator = NSFileCoordinator(filePresenter: nil)
+    var coordinationError: NSError?
+    var removalError: Error?
+    coordinator.coordinate(
+      writingItemAt: fileURL,
+      options: .forDeleting,
+      error: &coordinationError
+    ) { coordinatedURL in
+      do {
+        try FileManager.default.removeItem(at: coordinatedURL)
+      } catch {
+        removalError = error
+      }
+    }
+    if let coordinationError {
+      throw coordinationError
+    }
+    if let removalError {
+      throw removalError
     }
   }
 }

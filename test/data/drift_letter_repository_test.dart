@@ -99,4 +99,77 @@ void main() {
     expect(bySubject, hasLength(1));
     expect(chineseSubstring, hasLength(1));
   });
+
+  test('deleting one message keeps its replies and can be restored', () async {
+    final threadId = await repository.write(subject: '方向', body: 'A：起点');
+    final root =
+        (await repository.watchThread(threadId).first)!.messages.single;
+    final secondId = await repository.reply(
+      threadId: threadId,
+      parentMessageId: root.id,
+      body: 'B：中间判断',
+    );
+    final thirdId = await repository.reply(
+      threadId: threadId,
+      parentMessageId: secondId,
+      body: 'C：新的结论',
+    );
+
+    await repository.deleteMessage(secondId);
+
+    var thread = await repository.watchThread(threadId).first;
+    final visible = thread!.messages.where((message) => !message.isDeleted);
+    expect(visible.map((message) => message.id), [root.id, thirdId]);
+    expect(
+      thread.messages
+          .singleWhere((message) => message.id == secondId)
+          .isDeleted,
+      isTrue,
+    );
+    expect((await repository.watchThreads().first).single.messageCount, 2);
+    expect(await repository.search('中间判断'), isEmpty);
+    expect(
+      (await repository.watchDeletedThreads().first).single.messageCount,
+      1,
+    );
+
+    await repository.restoreMessage(secondId);
+
+    thread = await repository.watchThread(threadId).first;
+    expect(thread!.messages.every((message) => !message.isDeleted), isTrue);
+    expect(
+      thread.messages
+          .singleWhere((message) => message.id == thirdId)
+          .parentMessageId,
+      secondId,
+    );
+    expect(await repository.watchDeletedThreads().first, isEmpty);
+  });
+
+  test(
+    'deleting and restoring a thread changes its main-list visibility',
+    () async {
+      final threadId = await repository.write(subject: '整组', body: '第一封');
+      final root =
+          (await repository.watchThread(threadId).first)!.messages.single;
+      await repository.reply(
+        threadId: threadId,
+        parentMessageId: root.id,
+        body: '第二封',
+      );
+
+      await repository.deleteThread(threadId);
+
+      expect(await repository.watchThreads().first, isEmpty);
+      expect(
+        (await repository.watchDeletedThreads().first).single.messageCount,
+        2,
+      );
+
+      await repository.restoreDeletedThread(threadId);
+
+      expect((await repository.watchThreads().first).single.messageCount, 2);
+      expect(await repository.watchDeletedThreads().first, isEmpty);
+    },
+  );
 }

@@ -6,10 +6,15 @@ import '../domain/mail_sync.dart';
 enum MailSyncOutcome { completed, alreadyRunning, disconnected }
 
 class MailSyncResult {
-  const MailSyncResult({required this.outcome, required this.syncedCount});
+  const MailSyncResult({
+    required this.outcome,
+    required this.syncedCount,
+    this.mutatedCount = 0,
+  });
 
   final MailSyncOutcome outcome;
   final int syncedCount;
+  final int mutatedCount;
 }
 
 final class MailSyncCoordinator {
@@ -28,6 +33,7 @@ final class MailSyncCoordinator {
         (result) => MailSyncResult(
           outcome: MailSyncOutcome.alreadyRunning,
           syncedCount: result.syncedCount,
+          mutatedCount: result.mutatedCount,
         ),
       );
     }
@@ -46,6 +52,9 @@ final class MailSyncCoordinator {
     }
 
     await _store.recoverInterruptedSends();
+    await _store.recoverInterruptedMailMutations();
+
+    final mutatedCount = await _pushMailMutations();
     await _store.enqueueLocalMessages();
 
     var syncedCount = 0;
@@ -86,7 +95,95 @@ final class MailSyncCoordinator {
     return MailSyncResult(
       outcome: MailSyncOutcome.completed,
       syncedCount: syncedCount,
+      mutatedCount: mutatedCount,
     );
+  }
+
+  Future<int> _pushMailMutations() async {
+    var mutatedCount = 0;
+    for (var processed = 0; processed < 100; processed++) {
+      final mutation = await _store.nextPendingMailMutation(dueBefore: _now());
+      if (mutation == null) break;
+
+      final attempt = await _store.markMailMutationRunning(
+        mutation.localMessageId,
+        kind: mutation.kind,
+      );
+      try {
+        var remoteMessageId = mutation.remoteMessageId;
+        if (remoteMessageId == null) {
+          final remote = await _gateway.findByRfcMessageId(
+            mutation.rfcMessageId,
+          );
+          remoteMessageId = remote?.messageId;
+        }
+        if (remoteMessageId != null) {
+          switch (mutation.kind) {
+            case MailMutationKind.trash:
+              await _gateway.trash(remoteMessageId);
+            case MailMutationKind.restore:
+              await _gateway.restore(remoteMessageId);
+          }
+        }
+        await _store.markMailMutationSynced(
+          mutation.localMessageId,
+          kind: mutation.kind,
+          remoteMessageId: remoteMessageId,
+        );
+        mutatedCount++;
+      } on MailGatewayException catch (error) {
+        final shouldContinue = await _handleMutationError(
+          mutation.localMessageId,
+          mutation.kind,
+          attempt,
+          error,
+        );
+        if (!shouldContinue) break;
+      } catch (_) {
+        await _store.markMailMutationForRetry(
+          mutation.localMessageId,
+          kind: mutation.kind,
+          nextAttemptAt: _now().add(_retryDelay(attempt)),
+          error: 'Gmail 操作结果未知，将在稍后核对',
+        );
+        break;
+      }
+    }
+    return mutatedCount;
+  }
+
+  Future<bool> _handleMutationError(
+    String localMessageId,
+    MailMutationKind kind,
+    int attempt,
+    MailGatewayException error,
+  ) async {
+    switch (error.kind) {
+      case MailFailureKind.permanent:
+        await _store.markMailMutationFailed(
+          localMessageId,
+          kind: kind,
+          error: error.message,
+        );
+        return true;
+      case MailFailureKind.authorization:
+        await _store.markMailMutationForRetry(
+          localMessageId,
+          kind: kind,
+          nextAttemptAt: null,
+          error: '需要重新连接 Gmail',
+        );
+        return false;
+      case MailFailureKind.transient:
+      case MailFailureKind.ambiguous:
+        await _store.markMailMutationForRetry(
+          localMessageId,
+          kind: kind,
+          nextAttemptAt: _now().add(_retryDelay(attempt)),
+          error: 'Gmail 暂时不可用，将自动重试',
+        );
+        return false;
+    }
   }
 
   Future<bool> _handleGatewayError(

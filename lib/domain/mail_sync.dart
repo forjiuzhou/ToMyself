@@ -38,10 +38,58 @@ class RemoteMailIdentity {
   final String? historyId;
 }
 
+enum MailMutationKind { trash, restore }
+
+class PendingMailMutation {
+  const PendingMailMutation({
+    required this.localMessageId,
+    required this.kind,
+    required this.rfcMessageId,
+    required this.previousAttempts,
+    this.remoteMessageId,
+  });
+
+  final String localMessageId;
+  final MailMutationKind kind;
+  final String rfcMessageId;
+  final int previousAttempts;
+  final String? remoteMessageId;
+}
+
 abstract interface class MailSyncStore {
   Future<void> enqueueLocalMessages();
 
   Future<void> recoverInterruptedSends();
+
+  Future<void> recoverInterruptedMailMutations();
+
+  Future<PendingMailMutation?> nextPendingMailMutation({
+    required DateTime dueBefore,
+  });
+
+  Future<int> markMailMutationRunning(
+    String localMessageId, {
+    required MailMutationKind kind,
+  });
+
+  Future<void> markMailMutationSynced(
+    String localMessageId, {
+    required MailMutationKind kind,
+    String? remoteMessageId,
+  });
+
+  Future<void> markMailMutationForRetry(
+    String localMessageId, {
+    required MailMutationKind kind,
+    required DateTime? nextAttemptAt,
+    required String error,
+  });
+
+  Future<void> markMailMutationFailed(
+    String localMessageId, {
+    required MailMutationKind kind,
+    required String error,
+  });
 
   Future<OutgoingMail?> nextPendingMessage({required DateTime dueBefore});
 

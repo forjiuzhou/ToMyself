@@ -40,12 +40,41 @@ void main() {
     expect(metadata['parentMessageId'], root.id);
     expect(metadata['body'], reply.body);
   });
+
+  test('moves deleted messages into the recently deleted folder', () {
+    final deletedAt = DateTime.utc(2026, 7, 16);
+    final message = _message(
+      id: 'message-deleted',
+      body: '暂时删除',
+      deletedAt: deletedAt,
+    );
+    final thread = LetterThread(
+      id: 'thread-1234567890',
+      subject: '删除测试',
+      createdAt: message.createdAt,
+      updatedAt: message.createdAt,
+      messages: [message],
+    );
+
+    final document = const ThreadArchiveEncoder().encodeThread(thread).single;
+
+    expect(document.relativePath, startsWith('Recently Deleted/'));
+    final metadataLine = document.contents.split('\n').first;
+    final encoded = metadataLine
+        .replaceFirst('<!-- tomyself:v1:', '')
+        .replaceFirst(' -->', '');
+    final metadata =
+        jsonDecode(utf8.decode(base64Url.decode(encoded)))
+            as Map<String, Object?>;
+    expect(metadata['deletedAt'], deletedAt.toIso8601String());
+  });
 }
 
 LetterMessage _message({
   required String id,
   required String body,
   String? parentId,
+  DateTime? deletedAt,
 }) {
   return LetterMessage(
     id: id,
@@ -57,5 +86,6 @@ LetterMessage _message({
     syncState: MessageSyncState.localOnly,
     rfcMessageId: '<$id@app.tomyself>',
     syncAttempts: 0,
+    deletedAt: deletedAt,
   );
 }

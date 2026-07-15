@@ -11,7 +11,9 @@ class ThreadArchiveEncoder {
     return thread.messages
         .map(
           (message) => FileArchiveDocument(
-            relativePath: 'Letters/$threadFolder/${_fileName(message)}.md',
+            relativePath:
+                '${message.isDeleted ? 'Recently Deleted' : 'Letters'}/'
+                '$threadFolder/${_fileName(message)}.md',
             contents: _markdown(thread, message),
           ),
         )
@@ -31,6 +33,7 @@ class ThreadArchiveEncoder {
       'body': message.body,
       'createdAt': message.createdAt.toUtc().toIso8601String(),
       'rfcMessageId': message.rfcMessageId,
+      'deletedAt': message.deletedAt?.toUtc().toIso8601String(),
     };
     final encodedMetadata = base64UrlEncode(utf8.encode(jsonEncode(metadata)));
     final heading = message.subject.replaceAll(RegExp(r'[\r\n]+'), ' ').trim();

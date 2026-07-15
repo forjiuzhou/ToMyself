@@ -10,12 +10,8 @@ class MessageSyncStatus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (icon, label, color) = switch (message.syncState) {
-      MessageSyncState.localOnly => (
-        Icons.cloud_off_outlined,
-        '仅在此设备',
-        AppColors.mutedInk,
-      ),
+    final status = switch (message.syncState) {
+      MessageSyncState.localOnly || MessageSyncState.synced => null,
       MessageSyncState.pending => (
         Icons.schedule,
         '等待 Gmail',
@@ -26,29 +22,14 @@ class MessageSyncStatus extends StatelessWidget {
         '正在存入',
         AppColors.primary,
       ),
-      MessageSyncState.synced => (
-        Icons.cloud_done_outlined,
-        '已存入 Gmail',
-        AppColors.primary,
-      ),
       MessageSyncState.failed => (Icons.error_outline, '存入失败', AppColors.warm),
     };
+    if (status == null) return const SizedBox.shrink();
+    final (icon, label, color) = status;
 
     return Tooltip(
       message: message.lastSyncError ?? label,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 15, color: color),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: Theme.of(
-              context,
-            ).textTheme.labelSmall?.copyWith(color: color),
-          ),
-        ],
-      ),
+      child: Icon(icon, size: 16, color: color),
     );
   }
 }

@@ -61,12 +61,17 @@ class FileArchiveCoordinator extends ChangeNotifier {
   Future<void> syncAll() {
     return _enqueue(() async {
       final summaries = await _repository.watchThreads().first;
+      final deletedSummaries = await _repository.watchDeletedThreads().first;
+      final threadIds = {
+        ...summaries.map((summary) => summary.id),
+        ...deletedSummaries.map((summary) => summary.threadId),
+      };
       final documents = <FileArchiveDocument>[];
-      for (final summary in summaries) {
-        final thread = await _repository.watchThread(summary.id).first;
+      for (final threadId in threadIds) {
+        final thread = await _repository.watchThread(threadId).first;
         if (thread != null) documents.addAll(_encoder.encodeThread(thread));
       }
-      await _write(documents);
+      await _write(documents, replace: true);
     });
   }
 
@@ -99,11 +104,16 @@ class FileArchiveCoordinator extends ChangeNotifier {
     return result;
   }
 
-  Future<void> _write(List<FileArchiveDocument> documents) async {
+  Future<void> _write(
+    List<FileArchiveDocument> documents, {
+    bool replace = false,
+  }) async {
     _state = _state.copyWith(status: FileArchiveStatus.syncing, error: null);
     notifyListeners();
     try {
-      final result = await _gateway.writeDocuments(documents);
+      final result = replace
+          ? await _gateway.replaceDocuments(documents)
+          : await _gateway.writeDocuments(documents);
       _state = FileArchiveState(
         status: result.location == FileArchiveLocation.unsupported
             ? FileArchiveStatus.unavailable

@@ -40,6 +40,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(_purgeExpiredDeleted());
     final fileArchiveCoordinator = widget.fileArchiveCoordinator;
     if (fileArchiveCoordinator != null) {
       unawaited(fileArchiveCoordinator.syncAll());
@@ -94,6 +95,39 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
+  Future<void> _purgeExpiredDeleted() async {
+    await widget.repository.purgeDeletedBefore(
+      DateTime.now().subtract(const Duration(days: 30)),
+    );
+    final archive = widget.fileArchiveCoordinator;
+    if (archive != null) unawaited(archive.syncAll());
+  }
+
+  Future<void> _deleteThread(String threadId) async {
+    await widget.repository.deleteThread(threadId);
+    final archive = widget.fileArchiveCoordinator;
+    if (archive != null) unawaited(archive.syncAll());
+    final sync = widget.syncCoordinator;
+    if (sync != null) unawaited(sync.pushPending());
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text('已移到最近删除'),
+        action: SnackBarAction(
+          label: '撤销',
+          onPressed: () async {
+            await widget.repository.restoreDeletedThread(threadId);
+            final archive = widget.fileArchiveCoordinator;
+            if (archive != null) unawaited(archive.syncAll());
+            final sync = widget.syncCoordinator;
+            if (sync != null) unawaited(sync.pushPending());
+          },
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -103,6 +137,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           _LettersHome(
             repository: widget.repository,
             onOpenThread: _openThread,
+            onDeleteThread: _deleteThread,
             onWrite: _writeLetter,
           ),
           SearchScreen(
@@ -111,6 +146,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
           if (widget.gmailSession != null && widget.syncCoordinator != null)
             StorageScreen(
+              repository: widget.repository,
               session: widget.gmailSession!,
               syncCoordinator: widget.syncCoordinator!,
               fileArchiveCoordinator: widget.fileArchiveCoordinator,
@@ -155,11 +191,13 @@ class _LettersHome extends StatelessWidget {
   const _LettersHome({
     required this.repository,
     required this.onOpenThread,
+    required this.onDeleteThread,
     required this.onWrite,
   });
 
   final LetterRepository repository;
   final Future<void> Function(String threadId) onOpenThread;
+  final Future<void> Function(String threadId) onDeleteThread;
   final VoidCallback onWrite;
 
   @override
@@ -240,9 +278,45 @@ class _LettersHome extends StatelessWidget {
                       return Center(
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 720),
-                          child: ThreadListItem(
-                            thread: thread,
-                            onTap: () => onOpenThread(thread.id),
+                          child: Dismissible(
+                            key: ValueKey(thread.id),
+                            direction: DismissDirection.endToStart,
+                            background: Container(
+                              color: AppColors.warm,
+                              alignment: Alignment.centerRight,
+                              padding: const EdgeInsets.only(right: 20),
+                              child: const Icon(
+                                Icons.delete_outline,
+                                color: Colors.white,
+                              ),
+                            ),
+                            confirmDismiss: (_) => showDialog<bool>(
+                              context: context,
+                              builder: (dialogContext) => AlertDialog(
+                                title: const Text('删除整组信件？'),
+                                content: Text(
+                                  '${thread.messageCount} 封信会移到最近删除。',
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.pop(dialogContext, false),
+                                    child: const Text('取消'),
+                                  ),
+                                  FilledButton(
+                                    onPressed: () =>
+                                        Navigator.pop(dialogContext, true),
+                                    child: const Text('删除'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            onDismissed: (_) =>
+                                unawaited(onDeleteThread(thread.id)),
+                            child: ThreadListItem(
+                              thread: thread,
+                              onTap: () => onOpenThread(thread.id),
+                            ),
                           ),
                         ),
                       );

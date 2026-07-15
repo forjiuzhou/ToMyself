@@ -108,6 +108,30 @@ final class GmailMailGateway implements MailGateway {
     }
   }
 
+  @override
+  Future<void> trash(String remoteMessageId) async {
+    try {
+      await _withApi((api) => api.users.messages.trash('me', remoteMessageId));
+    } on MailGatewayException {
+      rethrow;
+    } catch (error) {
+      throw _classify(error, ambiguous: true);
+    }
+  }
+
+  @override
+  Future<void> restore(String remoteMessageId) async {
+    try {
+      await _withApi(
+        (api) => api.users.messages.untrash('me', remoteMessageId),
+      );
+    } on MailGatewayException {
+      rethrow;
+    } catch (error) {
+      throw _classify(error, ambiguous: true);
+    }
+  }
+
   Future<T> _withApi<T>(
     Future<T> Function(gmail.GmailApi api) operation,
   ) async {

@@ -18,4 +18,8 @@ abstract interface class MailGateway {
   Future<RemoteMailIdentity?> findByRfcMessageId(String rfcMessageId);
 
   Future<RemoteMailIdentity> send(OutgoingMail message);
+
+  Future<void> trash(String remoteMessageId);
+
+  Future<void> restore(String remoteMessageId);
 }
